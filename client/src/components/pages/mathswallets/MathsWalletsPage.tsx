@@ -1,0 +1,102 @@
+import React from "react";
+import { useFeatureFlagEnabled } from "@posthog/react";
+import { Lock, LockOpen, ShieldCheck, Atom } from "lucide-react";
+import { PageNotFound } from "../common/PageNotFound";
+
+type TWalletTier = {
+  level: number;
+  name: string;
+  summary: string;
+  maths: string;
+  icon: React.ReactNode;
+};
+
+const TIERS: TWalletTier[] = [
+  {
+    level: 1,
+    name: "Dangerously Simple",
+    summary:
+      "Wallets 'protected' by schemes so weak you can break them on paper.",
+    maths: "Caesar ciphers, Pythagoras, polynomial chains",
+    icon: <LockOpen className="h-6 w-6" />,
+  },
+  {
+    level: 2,
+    name: "Somewhat Practical",
+    summary:
+      "Tools that once guarded real money, then were broken or retired.",
+    maths: "Historical ciphers and hashes, each with its story",
+    icon: <Lock className="h-6 w-6" />,
+  },
+  {
+    level: 3,
+    name: "Current Standard",
+    summary: "Built the way mainstream open-source Bitcoin wallets are built.",
+    maths: "Elliptic curves, SHA-256, BIP-39 seed words",
+    icon: <ShieldCheck className="h-6 w-6" />,
+  },
+  {
+    level: 4,
+    name: "Future Standard?",
+    summary: "Experiments with post-quantum and newly discovered mathematics.",
+    maths: "Lattices, hash-based signatures and beyond",
+    icon: <Atom className="h-6 w-6" />,
+  },
+];
+
+export const MathsWalletsPage: React.FC = () => {
+  const flagEnabled = useFeatureFlagEnabled("maths-wallets");
+
+  if (flagEnabled === undefined) return null;
+  if (!flagEnabled) return <PageNotFound />;
+
+  return (
+    <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 py-4">
+      <h1 className="text-2xl font-bold text-(--foreground) mb-2">
+        Maths Wallets
+      </h1>
+      <p className="text-(--muted-foreground) mb-6 max-w-2xl">
+        Learn mathematics the way a security analyst does: explore Bitcoin
+        wallets built on maths of every strength, from schoolbook tricks to
+        tomorrow&apos;s cryptography, and see which ones you can crack.
+      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {TIERS.map((tier) => (
+          <div
+            key={tier.level}
+            className="rounded-(--radius) border border-(--border) bg-(--card)
+             p-5 flex flex-col gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <span
+                className="flex h-10 w-10 items-center justify-center
+                 rounded-md bg-(--primary)/10 text-(--primary)"
+              >
+                {tier.icon}
+              </span>
+              <div>
+                <p className="text-xs uppercase tracking-wide text-(--muted-foreground)">
+                  Level {tier.level}
+                </p>
+                <h2 className="text-lg font-semibold text-(--card-foreground)">
+                  {tier.name}
+                </h2>
+              </div>
+            </div>
+            <p className="text-sm text-(--card-foreground)">{tier.summary}</p>
+            <p className="text-sm text-(--muted-foreground)">
+              <span className="font-medium">Maths:</span> {tier.maths}
+            </p>
+            <span
+              className="self-start rounded-full bg-(--muted) px-3 py-1 text-xs
+               font-medium text-(--muted-foreground)"
+            >
+              Coming soon
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

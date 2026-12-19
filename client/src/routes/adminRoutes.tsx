@@ -8,6 +8,7 @@ import {
   Settings,
   Trophy,
   Users,
+  Wallet,
   XCircle,
 } from "lucide-react";
 
@@ -35,6 +36,9 @@ import { AdminSatsRewardsPage } from "../components/pages/satsreward/AdminSatsRe
 import { SettingsPage } from "../components/pages/user/SettingsPage";
 import { AdminEarningsPage } from "../components/pages/earnings/AdminEarningsPage";
 import { useAuthStore } from "../stores/auth";
+import { useFeatureFlagEnabled } from "@posthog/react";
+import { AdminMathsWalletsPage } from "../components/pages/mathswallets/AdminMathsWalletsPage";
+import { AdminMathsWalletEditor } from "../components/pages/mathswallets/AdminMathsWalletEditor";
 
 // Site-wide admin pages that limited (paywall) admins don't get.
 const FULL_ADMIN_ONLY_PATHS = [
@@ -42,12 +46,16 @@ const FULL_ADMIN_ONLY_PATHS = [
   "/a/rankings",
   "/a/site-visits",
   "/a/rewards",
+  "/a/maths-wallets",
+  "/a/maths-wallets/new",
+  "/a/maths-wallets/:slug/edit",
 ];
 
 export const AdminRoutes: React.FC = () => {
   const isLimitedAdmin = useAuthStore(
     (state) => !!state.auth.user?.isLimitedAdmin,
   );
+  const isMathsWalletsEnabled = useFeatureFlagEnabled("maths-wallets");
 
   const allRoutes: TRoute = {
     title: "Admin",
@@ -171,6 +179,27 @@ export const AdminRoutes: React.FC = () => {
         path: "/a/quizzes/:quizID/duplicate",
         showInSidebar: false,
         element: <AdminDuplicateQuiz />,
+      },
+      {
+        title: "Maths Wallets",
+        icon: <Wallet className="h-4 w-4" />,
+        path: "/a/maths-wallets",
+        showInSidebar: isMathsWalletsEnabled ? true : false,
+        element: <AdminMathsWalletsPage />,
+      },
+      {
+        title: "New Maths Wallets Page",
+        icon: <Wallet className="h-4 w-4" />,
+        path: "/a/maths-wallets/new",
+        showInSidebar: false,
+        element: <AdminMathsWalletEditor />,
+      },
+      {
+        title: "Edit Maths Wallets Page",
+        icon: <Wallet className="h-4 w-4" />,
+        path: "/a/maths-wallets/:slug/edit",
+        showInSidebar: false,
+        element: <AdminMathsWalletEditor />,
       },
       {
         title: "Settings",

@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { PostHogProvider } from "@posthog/react";
+import { PostHogIdentify } from "./PostHogIdentify";
 
 const options = {
   api_host: import.meta.env.VITE_PUBLIC_POSTHOG_HOST,
@@ -19,6 +20,7 @@ export const PostHogProviderWrapper: React.FC<PostHogProviderProps> = (
         apiKey={import.meta.env.VITE_PUBLIC_POSTHOG_KEY}
         options={options}
       >
+        <PostHogIdentify />
         {props.children}
       </PostHogProvider>
     </Fragment>

@@ -25,6 +25,7 @@ import { SettingsPage } from "../components/pages/user/SettingsPage";
 import { useFeatureFlagEnabled } from "@posthog/react";
 import { MathsWalletsPage } from "../components/pages/mathswallets/MathsWalletsPage";
 import { MathsWikiPage } from "../components/pages/mathswallets/MathsWikiPage";
+import { MathsWalletPlayPage } from "../components/pages/mathswallets/MathsWalletPlayPage";
 
 export const UserRoutes: React.FC = () => {
   const isChessPuzzleEnabled = useFeatureFlagEnabled("chesspuzzle");
@@ -67,6 +68,13 @@ export const UserRoutes: React.FC = () => {
         path: "/u/maths-wallets/wiki/:slug",
         showInSidebar: false,
         element: <MathsWikiPage />,
+      },
+      {
+        title: "Maths Wallet",
+        icon: <Wallet className="h-5 w-5" />,
+        path: "/u/maths-wallets/w/:slug",
+        showInSidebar: false,
+        element: <MathsWalletPlayPage />,
       },
       {
         title: "Rewards",

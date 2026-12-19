@@ -10,6 +10,7 @@ import {
   type TMathsWalletPage,
 } from "../../../types/mathsWallet";
 import { PageNotFound } from "../common/PageNotFound";
+import { AdminWalletTable } from "../../ui/mathswallets/AdminWalletTable";
 
 export const AdminMathsWalletsPage: React.FC = () => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
@@ -26,9 +27,12 @@ export const AdminMathsWalletsPage: React.FC = () => {
 
   return (
     <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 py-4">
+      <h1 className="text-2xl font-bold text-(--foreground) mb-6">Maths Wallets</h1>
+      <AdminWalletTable />
+
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-2xl font-bold text-(--foreground)">Maths Wallets content</h1>
+          <h2 className="text-xl font-semibold text-(--foreground)">Content pages</h2>
           <p className="text-sm text-(--muted-foreground)">
             Wiki pages, wallet info pages and maths-facts screens, written in Markdown.
           </p>

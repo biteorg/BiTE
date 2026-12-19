@@ -88,6 +88,14 @@ func main() {
 	mathsWalletGroup.Get("/pages", middlewares.Auth, mathswallet.GetPages)
 	mathsWalletGroup.Get("/pages/:slug", middlewares.Auth, mathswallet.GetPage)
 	mathsWalletGroup.Put("/pages/:slug", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.PutPage)
+	mathsWalletGroup.Get("/wallets", middlewares.Auth, mathswallet.GetWallets)
+	mathsWalletGroup.Get("/wallets/:slug", middlewares.Auth, mathswallet.GetWallet)
+	mathsWalletGroup.Post("/wallets/:slug/agree", middlewares.Auth, mathswallet.AgreeWallet)
+	mathsWalletGroup.Post("/wallets/:slug/crack", middlewares.Auth, mathswallet.CrackWallet)
+	mathsWalletGroup.Post("/wallets/:slug/claim", middlewares.Auth, mathswallet.ClaimWalletPayout)
+	mathsWalletGroup.Get("/admin/wallets", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminGetWallets)
+	mathsWalletGroup.Put("/admin/wallets/:slug", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminPutWallet)
+	mathsWalletGroup.Patch("/admin/wallets/:slug/status", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminSetWalletStatus)
 
 	// Quiz Category
 	quizCategoryGroup := app.Group("/api/v1/quizcategory", func(c *fiber.Ctx) error {

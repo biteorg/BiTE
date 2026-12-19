@@ -539,3 +539,60 @@ type MathsWalletPage struct {
 	CreatedAt       time.Time `gorm:"column:createdAt;index" json:"createdAt"`
 	UpdatedAt       time.Time `gorm:"column:updatedAt;index" json:"updatedAt"`
 }
+
+// MathsWallet is a playable Maths Wallets wallet. Its sats are a balance on
+// BiTE guarded by deliberately weak maths; whoever cracks it first is paid
+// (capped) to their verified Lightning address.
+type MathsWallet struct {
+	ID              string     `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	Slug            string     `gorm:"column:slug;not null;uniqueIndex" json:"slug"`
+	Title           string     `gorm:"column:title;not null" json:"title"`
+	Level           int        `gorm:"column:level;not null;default:1;index" json:"level"`
+	Scheme          string     `gorm:"column:scheme;not null" json:"scheme"`                       // CAESAR
+	Network         string     `gorm:"column:network;not null;default:'LIGHTNING'" json:"network"` // LIGHTNING or MAINCHAIN
+	Clue            string     `gorm:"column:clue;type:text;not null" json:"clue"`
+	Hint            string     `gorm:"column:hint;type:text;default:''" json:"hint"`
+	AnswerHash      string     `gorm:"column:answerHash;not null" json:"-"`
+	BalanceSats     int64      `gorm:"column:balanceSats;not null;default:0" json:"balanceSats"`
+	Status          string     `gorm:"column:status;not null;default:'PAUSED';index" json:"status"` // ACTIVE, PAUSED, CRACKED
+	InfoSlug        string     `gorm:"column:infoSlug;default:''" json:"infoSlug"`
+	FactsSlug       string     `gorm:"column:factsSlug;default:''" json:"factsSlug"`
+	CrackedByUserID string     `gorm:"column:crackedByUserID;default:null;index" json:"-"`
+	CrackedAt       *time.Time `gorm:"column:crackedAt" json:"crackedAt"`
+	CreatedAt       time.Time  `gorm:"column:createdAt;index" json:"createdAt"`
+	UpdatedAt       time.Time  `gorm:"column:updatedAt;index" json:"updatedAt"`
+}
+
+// MathsWalletAgreement records that a user read and accepted a wallet's
+// maths-facts page.
+type MathsWalletAgreement struct {
+	ID            string    `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	UserID        string    `gorm:"column:userID;not null;uniqueIndex:idx_mw_agreement_user_wallet" json:"userID"`
+	MathsWalletID string    `gorm:"column:mathsWalletID;not null;uniqueIndex:idx_mw_agreement_user_wallet" json:"mathsWalletID"`
+	CreatedAt     time.Time `gorm:"column:createdAt;index" json:"createdAt"`
+}
+
+// MathsWalletAttempt is one crack attempt (used for rate limits and analytics).
+type MathsWalletAttempt struct {
+	ID            string    `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	UserID        string    `gorm:"column:userID;not null;index" json:"userID"`
+	MathsWalletID string    `gorm:"column:mathsWalletID;not null;index" json:"mathsWalletID"`
+	Correct       bool      `gorm:"column:correct;not null;default:false" json:"correct"`
+	CreatedAt     time.Time `gorm:"column:createdAt;index" json:"createdAt"`
+}
+
+// MathsWalletPayout is the prize for cracking a wallet.
+// Status: PENDING, HELD (waiting for payouts switched on / a verified address),
+// SENDING, IN_FLIGHT (Lightning still settling), COMPLETED, FAILED.
+type MathsWalletPayout struct {
+	ID            string    `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	MathsWalletID string    `gorm:"column:mathsWalletID;not null;index" json:"mathsWalletID"`
+	UserID        string    `gorm:"column:userID;not null;index" json:"userID"`
+	Address       string    `gorm:"column:address;default:''" json:"address"`
+	AmountSats    int64     `gorm:"column:amountSats;not null" json:"amountSats"`
+	Status        string    `gorm:"column:status;not null;index" json:"status"`
+	Transaction   JSONB     `gorm:"column:transaction" json:"transaction,omitempty"`
+	Info          string    `gorm:"column:info;type:text;default:''" json:"info"`
+	CreatedAt     time.Time `gorm:"column:createdAt;index" json:"createdAt"`
+	UpdatedAt     time.Time `gorm:"column:updatedAt;index" json:"updatedAt"`
+}

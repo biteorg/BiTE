@@ -15,6 +15,7 @@ import (
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/categorycertificate"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/chesspuzzle"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/health"
+	"github.com/Tibz-Dankan/BiTE/internal/handlers/mathswallet"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/monitor"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/question"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/quiz"
@@ -79,6 +80,14 @@ func main() {
 	userGroup.Patch("/:id/image", middlewares.Auth, auth.UpdateUserImage)
 	userGroup.Patch("/:id", middlewares.Auth, auth.UpdateUser)
 	userGroup.Get("/", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, user.GetAllUsers)
+
+	// Maths Wallets content (wiki, wallet info, maths facts)
+	mathsWalletGroup := app.Group("/api/v1/mathswallet", func(c *fiber.Ctx) error {
+		return c.Next()
+	})
+	mathsWalletGroup.Get("/pages", middlewares.Auth, mathswallet.GetPages)
+	mathsWalletGroup.Get("/pages/:slug", middlewares.Auth, mathswallet.GetPage)
+	mathsWalletGroup.Put("/pages/:slug", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.PutPage)
 
 	// Quiz Category
 	quizCategoryGroup := app.Group("/api/v1/quizcategory", func(c *fiber.Ctx) error {

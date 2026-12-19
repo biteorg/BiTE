@@ -523,3 +523,19 @@ type QuizUnlock struct {
 	CreatedAt        time.Time `gorm:"column:createdAt;index" json:"createdAt"`
 	UpdatedAt        time.Time `gorm:"column:updatedAt;index" json:"updatedAt"`
 }
+
+// MathsWalletPage is one editable Markdown page of Maths Wallets content:
+// a maths wiki page, a wallet's info page, or a pre-play "maths facts" page.
+// Only full admins can create or change pages.
+type MathsWalletPage struct {
+	ID              string    `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	Slug            string    `gorm:"column:slug;not null;uniqueIndex" json:"slug"`
+	Kind            string    `gorm:"column:kind;not null;index" json:"kind"` // WIKI, WALLET_INFO, FACTS
+	Title           string    `gorm:"column:title;not null" json:"title"`
+	Level           int       `gorm:"column:level;not null;default:0;index" json:"level"`   // 0 foundations, 1-4 wallet levels
+	BuildsOn        string    `gorm:"column:buildsOn;type:text;default:''" json:"buildsOn"` // comma-separated slugs this page grows from
+	BodyMarkdown    string    `gorm:"column:bodyMarkdown;type:text;not null;default:''" json:"bodyMarkdown"`
+	UpdatedByUserID string    `gorm:"column:updatedByUserID;index" json:"updatedByUserID"`
+	CreatedAt       time.Time `gorm:"column:createdAt;index" json:"createdAt"`
+	UpdatedAt       time.Time `gorm:"column:updatedAt;index" json:"updatedAt"`
+}

@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Puzzle,
   Settings,
+  Wallet,
   XCircle,
 } from "lucide-react";
 import { UserSatsRewardsPage } from "../components/pages/satsreward/UserSatsRewardsPage";
@@ -22,9 +23,11 @@ import { ChessPuzzlesPage } from "../components/pages/chess/ChessPuzzlesPage";
 import { UserCategoryCertificateQuizzes } from "../components/pages/categorycertificate/UserCategoryCertificateQuizzes";
 import { SettingsPage } from "../components/pages/user/SettingsPage";
 import { useFeatureFlagEnabled } from "@posthog/react";
+import { MathsWalletsPage } from "../components/pages/mathswallets/MathsWalletsPage";
 
 export const UserRoutes: React.FC = () => {
   const isChessPuzzleEnabled = useFeatureFlagEnabled("chesspuzzle");
+  const isMathsWalletsEnabled = useFeatureFlagEnabled("maths-wallets");
 
   const routes: TRoute = {
     title: "User",
@@ -49,6 +52,13 @@ export const UserRoutes: React.FC = () => {
         path: "/u/chess-puzzles",
         showInSidebar: isChessPuzzleEnabled ? true : false,
         element: <ChessPuzzlesPage />,
+      },
+      {
+        title: "Maths Wallets",
+        icon: <Wallet className="h-5 w-5" />,
+        path: "/u/maths-wallets",
+        showInSidebar: isMathsWalletsEnabled ? true : false,
+        element: <MathsWalletsPage />,
       },
       {
         title: "Rewards",

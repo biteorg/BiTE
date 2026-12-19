@@ -2,6 +2,7 @@ import React from "react";
 import { useFeatureFlagEnabled } from "@posthog/react";
 import { Lock, LockOpen, ShieldCheck, Atom } from "lucide-react";
 import { PageNotFound } from "../common/PageNotFound";
+import { MathsWikiList } from "../../ui/mathswallets/MathsWikiList";
 
 type TWalletTier = {
   level: number;
@@ -97,6 +98,15 @@ export const MathsWalletsPage: React.FC = () => {
           </div>
         ))}
       </div>
+
+      <h2 className="text-xl font-semibold text-(--foreground) mt-10 mb-3">
+        Maths Wiki
+      </h2>
+      <p className="text-(--muted-foreground) mb-4 max-w-2xl">
+        The mathematics behind every wallet, from the foundations up. Each page
+        shows what it builds on and what it leads to.
+      </p>
+      <MathsWikiList />
     </div>
   );
 };

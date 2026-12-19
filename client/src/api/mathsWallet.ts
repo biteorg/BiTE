@@ -1,6 +1,7 @@
 import { SERVER_URL } from "../constants/urls";
 import type {
   TMathsWalletPageKind,
+  TPutMathsWallet,
   TPutMathsWalletPage,
 } from "../types/mathsWallet";
 
@@ -41,6 +42,45 @@ class MathsWalletAPI {
     );
     return jsonOrThrow(response);
   };
+
+  private send = async (method: string, path: string, body?: unknown) => {
+    const response = await fetch(`${SERVER_URL}/mathswallet${path}`, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { "Content-type": "application/json" },
+    });
+    return jsonOrThrow(response);
+  };
+
+  getWallets = async () => this.send("GET", "/wallets");
+
+  getWallet = async ({ slug }: { slug: string }) =>
+    this.send("GET", `/wallets/${encodeURIComponent(slug)}`);
+
+  agreeWallet = async ({ slug }: { slug: string }) =>
+    this.send("POST", `/wallets/${encodeURIComponent(slug)}/agree`, {});
+
+  crackWallet = async ({ slug, answer }: { slug: string; answer: string }) =>
+    this.send("POST", `/wallets/${encodeURIComponent(slug)}/crack`, { answer });
+
+  claimWalletPrize = async ({ slug }: { slug: string }) =>
+    this.send("POST", `/wallets/${encodeURIComponent(slug)}/claim`, {});
+
+  adminGetWallets = async () => this.send("GET", "/admin/wallets");
+
+  adminPutWallet = async ({ slug, ...body }: TPutMathsWallet) =>
+    this.send("PUT", `/admin/wallets/${encodeURIComponent(slug)}`, body);
+
+  adminSetWalletStatus = async ({
+    slug,
+    status,
+  }: {
+    slug: string;
+    status: "ACTIVE" | "PAUSED";
+  }) =>
+    this.send("PATCH", `/admin/wallets/${encodeURIComponent(slug)}/status`, {
+      status,
+    });
 }
 
 export const mathsWalletAPI = new MathsWalletAPI();

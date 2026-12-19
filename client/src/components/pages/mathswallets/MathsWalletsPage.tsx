@@ -3,6 +3,7 @@ import { useFeatureFlagEnabled } from "@posthog/react";
 import { Lock, LockOpen, ShieldCheck, Atom } from "lucide-react";
 import { PageNotFound } from "../common/PageNotFound";
 import { MathsWikiList } from "../../ui/mathswallets/MathsWikiList";
+import { MathsWalletList } from "../../ui/mathswallets/MathsWalletList";
 
 type TWalletTier = {
   level: number;
@@ -62,6 +63,12 @@ export const MathsWalletsPage: React.FC = () => {
         tomorrow&apos;s cryptography, and see which ones you can crack.
       </p>
 
+      <h2 className="text-xl font-semibold text-(--foreground) mb-3">Wallets</h2>
+      <div className="mb-10">
+        <MathsWalletList />
+      </div>
+
+      <h2 className="text-xl font-semibold text-(--foreground) mb-3">The four levels</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {TIERS.map((tier) => (
           <div
@@ -89,12 +96,14 @@ export const MathsWalletsPage: React.FC = () => {
             <p className="text-sm text-(--muted-foreground)">
               <span className="font-medium">Maths:</span> {tier.maths}
             </p>
-            <span
-              className="self-start rounded-full bg-(--muted) px-3 py-1 text-xs
-               font-medium text-(--muted-foreground)"
-            >
-              Coming soon
-            </span>
+            {tier.level > 1 && (
+              <span
+                className="self-start rounded-full bg-(--muted) px-3 py-1 text-xs
+                 font-medium text-(--muted-foreground)"
+              >
+                Coming soon
+              </span>
+            )}
           </div>
         ))}
       </div>

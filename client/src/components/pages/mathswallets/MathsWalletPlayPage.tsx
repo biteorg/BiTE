@@ -1,0 +1,277 @@
+import React, { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFeatureFlagEnabled, usePostHog } from "@posthog/react";
+import { ArrowLeft, Loader2, PartyPopper } from "lucide-react";
+import { mathsWalletAPI } from "../../../api/mathsWallet";
+import {
+  MATHS_LEVEL_NAMES,
+  PAYOUT_STATUS_TEXT,
+  type TMathsWallet,
+  type TMathsWalletPage,
+} from "../../../types/mathsWallet";
+import { Button } from "../../ui/shared/Btn";
+import { MathsMarkdown } from "../../ui/mathswallets/MathsMarkdown";
+import { NetworkChip, WalletStatusChip } from "../../ui/mathswallets/MathsWalletList";
+import { PageNotFound } from "../common/PageNotFound";
+
+const DEFAULT_FACTS = `## Before you play
+
+- This wallet is **deliberately weak**. That is the lesson.
+- It is guarded by a **Caesar cipher**: every letter is shifted along the alphabet by the same secret number $k$.
+- Encrypting: $E(x) = (x + k) \\bmod 26$, where A = 0, B = 1, …, Z = 25.
+- Decrypting: $D(y) = (y - k) \\bmod 26$.
+- There are only 25 useful keys. A patient human can try them all on paper.
+- The first person to type the hidden words wins the wallet's sats.
+- Never put your own money into a Maths Wallet.
+`;
+
+const usePage = (slug: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["mathswallet-page", slug],
+    queryFn: () => mathsWalletAPI.getPage({ slug }),
+    enabled: enabled && !!slug,
+    retry: false,
+  });
+
+export const MathsWalletPlayPage: React.FC = () => {
+  const flagEnabled = useFeatureFlagEnabled("maths-wallets");
+  const posthog = usePostHog();
+  const queryClient = useQueryClient();
+  const { slug = "" } = useParams();
+  const [answer, setAnswer] = useState("");
+  const [agreeTick, setAgreeTick] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: "wrong" | "error"; text: string } | null>(null);
+
+  const walletQuery = useQuery({
+    queryKey: ["mathswallet-wallet", slug],
+    queryFn: () => mathsWalletAPI.getWallet({ slug }),
+    enabled: !!flagEnabled && !!slug,
+    refetchInterval: (q) => {
+      const s = (q.state.data as { data?: TMathsWallet } | undefined)?.data?.myPayout?.status;
+      return s === "PENDING" || s === "SENDING" || s === "IN_FLIGHT" ? 4000 : false;
+    },
+  });
+  const wallet: TMathsWallet | undefined = walletQuery.data?.data;
+
+  const factsQuery = usePage(wallet?.factsSlug ?? "", !!wallet && !wallet.agreed);
+  const infoQuery = usePage(wallet?.infoSlug ?? "", !!wallet);
+
+  useEffect(() => {
+    if (wallet) posthog?.capture("maths_wallet_opened", { wallet: wallet.slug, level: wallet.level });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet?.slug]);
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["mathswallet-wallet", slug] });
+    queryClient.invalidateQueries({ queryKey: ["mathswallet-wallets"] });
+  };
+
+  const agree = useMutation({
+    mutationFn: mathsWalletAPI.agreeWallet,
+    onSuccess: () => {
+      posthog?.capture("maths_wallet_facts_accepted", { wallet: slug });
+      refresh();
+    },
+    onError: (e: Error) => setFeedback({ kind: "error", text: e.message }),
+  });
+
+  const crack = useMutation({
+    mutationFn: mathsWalletAPI.crackWallet,
+    onSuccess: (res: { data: { correct: boolean; attemptsLeft?: number } }) => {
+      posthog?.capture("maths_wallet_crack_attempt", { wallet: slug, correct: res.data.correct });
+      if (res.data.correct) {
+        setFeedback(null);
+        setAnswer("");
+      } else {
+        setFeedback({
+          kind: "wrong",
+          text: `Not quite. ${res.data.attemptsLeft ?? 0} tries left this hour, so check your working on paper.`,
+        });
+      }
+      refresh();
+    },
+    onError: (e: Error) => {
+      setFeedback({ kind: "error", text: e.message });
+      refresh();
+    },
+  });
+
+  const claim = useMutation({
+    mutationFn: mathsWalletAPI.claimWalletPrize,
+    onSuccess: refresh,
+    onError: (e: Error) => setFeedback({ kind: "error", text: e.message }),
+  });
+
+  if (flagEnabled === undefined) return null;
+  if (!flagEnabled) return <PageNotFound />;
+
+  const facts: TMathsWalletPage | undefined = factsQuery.data?.data;
+  const info: TMathsWalletPage | undefined = infoQuery.data?.data;
+  const payout = wallet?.myPayout;
+
+  return (
+    <div className="w-full max-w-3xl mx-auto px-2 sm:px-4 py-4 flex flex-col gap-6">
+      <Link
+        to="/u/maths-wallets"
+        className="inline-flex items-center gap-1 text-sm text-(--muted-foreground) hover:text-(--foreground)"
+      >
+        <ArrowLeft className="h-4 w-4" /> Maths Wallets
+      </Link>
+
+      {walletQuery.isPending && <p className="text-(--muted-foreground)">Loading wallet…</p>}
+      {walletQuery.isError && (
+        <p className="text-(--muted-foreground)">{(walletQuery.error as Error).message}</p>
+      )}
+
+      {wallet && (
+        <>
+          <header className="flex flex-col gap-2">
+            <p className="text-xs uppercase tracking-wide text-(--muted-foreground)">
+              Level {wallet.level} · {MATHS_LEVEL_NAMES[wallet.level]} · Caesar cipher
+            </p>
+            <h1 className="text-2xl font-bold text-(--foreground)">{wallet.title}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <WalletStatusChip wallet={wallet} />
+              <NetworkChip network={wallet.network} />
+              {wallet.status === "ACTIVE" && (
+                <span className="text-lg font-bold text-(--primary)">{wallet.balanceSats} sats inside</span>
+              )}
+            </div>
+          </header>
+
+          {!wallet.agreed && wallet.status !== "CRACKED" && (
+            <section className="rounded-(--radius) border border-(--border) bg-(--card) p-4 flex flex-col gap-4">
+              <h2 className="text-lg font-semibold">Maths facts (our Terms &amp; Conditions)</h2>
+              <div className="max-h-[50vh] overflow-y-auto pr-2">
+                <MathsMarkdown markdown={facts?.bodyMarkdown || DEFAULT_FACTS} pageSlug={facts?.slug} />
+              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1 accent-(--primary)"
+                  checked={agreeTick}
+                  onChange={(e) => setAgreeTick(e.target.checked)}
+                />
+                I have read the maths facts and understand this wallet is deliberately weak.
+              </label>
+              <Button
+                type="button"
+                className="w-full sm:w-48"
+                disabled={!agreeTick || agree.isPending}
+                onClick={() => agree.mutate({ slug: wallet.slug })}
+              >
+                {agree.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "I agree, open wallet"}
+              </Button>
+            </section>
+          )}
+
+          {wallet.agreed && wallet.status === "ACTIVE" && (
+            <section className="rounded-(--radius) border border-(--border) bg-(--card) p-4 flex flex-col gap-4">
+              <div>
+                <p className="text-sm text-(--muted-foreground) mb-1">The wallet's secret, encrypted:</p>
+                <p className="font-mono text-2xl sm:text-3xl tracking-widest break-all text-(--foreground)">
+                  {wallet.clue}
+                </p>
+              </div>
+              {wallet.hint && (
+                <div className="text-sm">
+                  <MathsMarkdown markdown={`**Hint:** ${wallet.hint}`} pageSlug={wallet.slug} />
+                </div>
+              )}
+              <form
+                className="flex flex-col sm:flex-row gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setFeedback(null);
+                  crack.mutate({ slug: wallet.slug, answer });
+                }}
+              >
+                <input
+                  className="flex-1 rounded-md border border-(--border) bg-(--background) px-3 py-2 font-mono uppercase
+                   focus:outline-none focus:ring-2 focus:ring-(--ring)"
+                  placeholder="Type the decrypted words"
+                  value={answer}
+                  maxLength={200}
+                  autoComplete="off"
+                  onChange={(e) => setAnswer(e.target.value)}
+                />
+                <Button type="submit" className="sm:w-40" disabled={!answer.trim() || crack.isPending}>
+                  {crack.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Crack it"}
+                </Button>
+              </form>
+            </section>
+          )}
+
+          {wallet.status === "CRACKED" && wallet.crackedByMe && (
+            <section className="rounded-(--radius) border border-(--primary) bg-(--card) p-4 flex flex-col gap-3">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-(--primary)">
+                <PartyPopper className="h-5 w-5" /> You cracked it!
+              </h2>
+              {payout ? (
+                <>
+                  <p>
+                    Prize: <strong>{payout.amountSats} sats</strong> · Status:{" "}
+                    <strong>{PAYOUT_STATUS_TEXT[payout.status]}</strong>
+                  </p>
+                  {payout.info && payout.status !== "COMPLETED" && (
+                    <p className="text-sm text-(--muted-foreground)">{payout.info}</p>
+                  )}
+                  {(payout.status === "HELD" || payout.status === "FAILED") && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        className="sm:w-40"
+                        disabled={claim.isPending}
+                        onClick={() => claim.mutate({ slug: wallet.slug })}
+                      >
+                        {claim.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Claim prize"}
+                      </Button>
+                      <Link
+                        to="/u/rewards"
+                        className="inline-flex items-center rounded-md border border-(--border) px-4 py-2 text-sm"
+                      >
+                        My Lightning address
+                      </Link>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-(--muted-foreground)">This wallet was empty, but the maths is yours.</p>
+              )}
+            </section>
+          )}
+
+          {wallet.status === "CRACKED" && !wallet.crackedByMe && (
+            <p className="rounded-(--radius) border border-(--border) bg-(--card) p-4 text-(--muted-foreground)">
+              Someone has already cracked this wallet. A new puzzle is coming. Meanwhile, read how it was done in the wiki.
+            </p>
+          )}
+
+          {wallet.status === "PAUSED" && (
+            <p className="rounded-(--radius) border border-(--border) bg-(--card) p-4 text-(--muted-foreground)">
+              This wallet is closed for now. Come back soon.
+            </p>
+          )}
+
+          {feedback && (
+            <p
+              className={`rounded-md px-3 py-2 text-sm ${
+                feedback.kind === "wrong" ? "bg-(--muted) text-(--foreground)" : "bg-(--error)/10 text-(--error)"
+              }`}
+            >
+              {feedback.text}
+            </p>
+          )}
+
+          {info && (
+            <section className="border-t border-(--border) pt-4">
+              <h2 className="text-lg font-semibold mb-2">About this wallet</h2>
+              <MathsMarkdown markdown={info.bodyMarkdown ?? ""} pageSlug={info.slug} />
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

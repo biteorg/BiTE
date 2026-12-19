@@ -34,3 +34,8 @@ type ChessPuzzleSatsRewardEventData struct {
 	UserID        string
 	ChessPuzzleID string
 }
+
+// MathsWalletPayoutEventData is published with MAKE_MATHS_WALLET_PAYOUT.
+type MathsWalletPayoutEventData struct {
+	PayoutID string
+}

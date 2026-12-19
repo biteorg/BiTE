@@ -13,6 +13,7 @@ func InitEventSubscribers() {
 	go UpdateQuizUserProgress()
 	go MakeSatsRewardPayment()
 	go MakeChessPuzzleSatsRewardPayment()
+	go MakeMathsWalletPayout()
 	go VerifySatsRewardAddress()
 
 	log.Println("Event subscribers initialized successfully")

@@ -40,10 +40,12 @@ import { useFeatureFlagEnabled } from "@posthog/react";
 import { AdminMathsWalletsPage } from "../components/pages/mathswallets/AdminMathsWalletsPage";
 import { AdminMathsWalletEditor } from "../components/pages/mathswallets/AdminMathsWalletEditor";
 import { AdminMathsWalletSetup } from "../components/pages/mathswallets/AdminMathsWalletSetup";
+import { AdminUserActivityPage } from "../components/pages/user/AdminUserActivityPage";
 
 // Site-wide admin pages that limited (paywall) admins don't get.
 const FULL_ADMIN_ONLY_PATHS = [
   "/a/users",
+  "/a/users/:id/activity",
   "/a/rankings",
   "/a/site-visits",
   "/a/rewards",
@@ -84,6 +86,13 @@ export const AdminRoutes: React.FC = () => {
         path: "/a/users",
         showInSidebar: true,
         element: <AdminUserView />,
+      },
+      {
+        title: "User Activity",
+        icon: <Users className="h-4 w-4" />,
+        path: "/a/users/:id/activity",
+        showInSidebar: false,
+        element: <AdminUserActivityPage />,
       },
       {
         title: "Rankings",

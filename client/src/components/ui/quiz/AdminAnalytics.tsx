@@ -2,7 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import React from "react";
 import { analyticsAPI } from "../../../api/analytics";
 import { addCommasToNumber } from "../../../utils/addCommasToNumber";
+import { useFeatureFlagEnabled } from "@posthog/react";
+import { MathsWalletsAnalytics } from "./MathsWalletsAnalytics";
+import { StatGrid, type TStatCard } from "../shared/StatGrid";
+import { formatSeconds } from "../../../utils/formatSeconds";
+import type { TAdminAnalytics } from "../../../types/quiz";
 import {
+  Timer,
+  UserPlus,
+  Activity,
+  Zap,
+  Fingerprint,
   FileText,
   HelpCircle,
   MessageSquare,
@@ -15,7 +25,6 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { AlertCard } from "../shared/AlertCard";
-import { Card } from "../shared/Card";
 import { StatCardSkeleton } from "../shared/StatCardSkeleton";
 
 export const AdminAnalytics: React.FC = () => {
@@ -24,8 +33,7 @@ export const AdminAnalytics: React.FC = () => {
     queryFn: () => analyticsAPI.getAdmin(),
   });
 
-  const analyticsData = data?.data ?? {
-    averageCorrectScore: 0,
+  const analyticsData: TAdminAnalytics["data"] = data?.data ?? {
     averageCorrectScorePerQuiz: 0,
     totalAnswers: 0,
     totalAttemptDuration: 0,
@@ -44,11 +52,9 @@ export const AdminAnalytics: React.FC = () => {
     return addCommasToNumber(valueInt);
   };
 
-  const formatDuration = (seconds: number) => {
-    if (seconds < 60) return `${seconds}s`;
-    const minutes = Math.floor(seconds / 60);
-    return `${minutes}m ${seconds % 60}s`;
-  };
+  const formatDuration = (seconds: number) => formatSeconds(seconds);
+
+  const isMathsWalletsEnabled = useFeatureFlagEnabled("maths-wallets");
 
   if (isPending) {
     return (
@@ -68,88 +74,59 @@ export const AdminAnalytics: React.FC = () => {
     );
   }
 
-  const cards = [
+  const time = analyticsData.timeOnSite;
+  const extras = analyticsData.siteExtras;
+  const icon = (I: React.ElementType) => <I className="text-primary w-5 h-5 text-(--primary)" />;
+
+  const sections: { title: string; note?: string; cards: TStatCard[] }[] = [
     {
-      label: "Total Users",
-      value: getValue(analyticsData.totalUsers),
-      icon: <Users className="text-primary w-5 h-5 text-(--primary)" />,
+      title: "Site",
+      note: time?.trackingSince
+        ? `Time and visitor tracking since ${new Date(time.trackingSince).toLocaleDateString()}. Admin pages are not counted.`
+        : "Time tracking starts once visitors arrive after this update. Admin pages are not counted.",
+      cards: [
+        { label: "Registered Users", value: getValue(analyticsData.totalUsers), icon: icon(Users) },
+        { label: "New Sign-ups (30 days)", value: getValue(extras?.signups30d ?? 0) || "0", icon: icon(UserPlus) },
+        { label: "Site Visits", value: getValue(analyticsData.totalSiteVisits), icon: icon(Globe) },
+        { label: "Site Visits (30 days)", value: getValue(extras?.siteVisits30d ?? 0) || "0", icon: icon(Globe) },
+        { label: "Visitors by IP (all time)", value: getValue(extras?.visitorsByIP ?? 0) || "0", icon: icon(Fingerprint) },
+        { label: "Unique Visitors (tracked)", value: getValue(time?.uniqueVisitors ?? 0) || "0", icon: icon(Fingerprint) },
+        { label: "Active Users (7 days)", value: getValue(time?.activeUsers7d ?? 0) || "0", icon: icon(Activity) },
+        { label: "Active Users (30 days)", value: getValue(time?.activeUsers30d ?? 0) || "0", icon: icon(Activity) },
+        { label: "Total Time on Site", value: formatDuration(time?.totalSeconds ?? 0), icon: icon(Timer) },
+        { label: "User Sessions (logins)", value: getValue(analyticsData.totalUserSessions), icon: icon(UserCheck) },
+        { label: "Verified Lightning Addresses", value: getValue(extras?.verifiedRewardAddresses ?? 0) || "0", icon: icon(Zap) },
+      ],
     },
     {
-      label: "Total Quizzes",
-      value: getValue(analyticsData.totalQuizzes),
-      icon: <FileText className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "Total Questions",
-      value: getValue(analyticsData.totalQuestions),
-      icon: <HelpCircle className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "Total Answers",
-      value: getValue(analyticsData.totalAnswers),
-      icon: <MessageSquare className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    // {
-    //   label: "Global Avg Score",
-    //   value: `${analyticsData.averageCorrectScore.toFixed(1)}%`,
-    //   icon: <Trophy className="text-primary w-5 h-5 text-(--primary)" />,
-    // },
-    {
-      label: "Avg Score / Quiz",
-      value: `${analyticsData.averageCorrectScorePerQuiz.toFixed(1)}%`,
-      icon: <Trophy className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "Quizzes Attempted",
-      value: getValue(analyticsData.totalQuizzesAttempted),
-      icon: <MonitorPlay className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "Questions Attempted",
-      value: getValue(analyticsData.totalQuestionsAttempted),
-      icon: <MonitorPlay className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "Total Duration",
-      value: formatDuration(analyticsData.totalAttemptDuration),
-      icon: <Clock className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "Site Visits",
-      value: getValue(analyticsData.totalSiteVisits),
-      icon: <Globe className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "User Sessions",
-      value: getValue(analyticsData.totalUserSessions),
-      icon: <UserCheck className="text-primary w-5 h-5 text-(--primary)" />,
-    },
-    {
-      label: "Certificates Awarded",
-      value: getValue(analyticsData.totalCertificatesAwarded),
-      icon: <GraduationCap className="text-primary w-5 h-5 text-(--primary)" />,
+      title: "Quizzes & Chess",
+      cards: [
+        { label: "Total Quizzes", value: getValue(analyticsData.totalQuizzes), icon: icon(FileText) },
+        { label: "Total Questions", value: getValue(analyticsData.totalQuestions), icon: icon(HelpCircle) },
+        { label: "Total Answers", value: getValue(analyticsData.totalAnswers), icon: icon(MessageSquare) },
+        { label: "Avg Score / Quiz", value: `${analyticsData.averageCorrectScorePerQuiz.toFixed(1)}%`, icon: icon(Trophy) },
+        { label: "Quizzes Attempted", value: getValue(analyticsData.totalQuizzesAttempted), icon: icon(MonitorPlay) },
+        { label: "Questions Attempted", value: getValue(analyticsData.totalQuestionsAttempted), icon: icon(MonitorPlay) },
+        { label: "Time Answering Quizzes", value: formatDuration(analyticsData.totalAttemptDuration), icon: icon(Clock) },
+        { label: "Time on Quiz Pages", value: formatDuration(time?.quizzesSeconds ?? 0), icon: icon(Timer) },
+        { label: "Time on Chess Puzzles", value: formatDuration(time?.chessSeconds ?? 0), icon: icon(Timer) },
+        { label: "Certificates Awarded", value: getValue(analyticsData.totalCertificatesAwarded), icon: icon(GraduationCap) },
+      ],
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-      {cards.map((card, index) => (
-        <Card
-          key={index}
-          className="flex flex-col justify-between gap-4 w-full
-          border-[1px] border-gray-300 shadow-none min-h-32"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <p className="text-sm text-gray-500">{card.label}</p>
-            <span className="text-color-text-primary bg-(--primary)/15 rounded-md p-2">
-              {card.icon}
-            </span>
+    <div className="flex flex-col gap-8 w-full">
+      {sections.map((section) => (
+        <section key={section.title} className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-(--foreground)">{section.title}</h2>
+            {section.note && <p className="text-xs text-(--muted-foreground)">{section.note}</p>}
           </div>
-          <div className="flex flex-col gap-2 text-gray-800">
-            <p className="font-semibold text-3xl">{card.value}</p>
-          </div>
-        </Card>
+          <StatGrid cards={section.cards} />
+        </section>
       ))}
+      {isMathsWalletsEnabled && <MathsWalletsAnalytics />}
     </div>
   );
 };

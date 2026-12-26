@@ -68,6 +68,18 @@ class MathsWalletAPI {
 
   adminGetWallets = async () => this.send("GET", "/admin/wallets");
 
+  adminGetAnalytics = async () => this.send("GET", "/admin/analytics");
+
+  recordLinkClick = async ({ href, pageSlug }: { href: string; pageSlug: string }) => {
+    const response = await fetch(`${SERVER_URL}/mathswallet/link-click`, {
+      method: "POST",
+      body: JSON.stringify({ href, pageSlug }),
+      headers: { "Content-type": "application/json" },
+      keepalive: true,
+    });
+    if (!response.ok) throw new Error(`Link click not recorded (${response.status})`);
+  };
+
   adminPutWallet = async ({ slug, ...body }: TPutMathsWallet) =>
     this.send("PUT", `/admin/wallets/${encodeURIComponent(slug)}`, body);
 

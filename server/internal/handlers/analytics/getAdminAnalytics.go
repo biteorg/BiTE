@@ -1,6 +1,8 @@
 package analytics
 
 import (
+	"time"
+
 	"github.com/Tibz-Dankan/BiTE/internal/models"
 	"github.com/gofiber/fiber/v2"
 )
@@ -72,6 +74,18 @@ var GetAdminAnalytics = func(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
 
+	siteTime := models.SiteTime{}
+	extras := models.MathsWalletLinkClick{}
+	now := time.Now()
+	timeTotals, err := siteTime.Totals(now)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	extraTotals, err := extras.SiteExtras(now)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+
 	analytics := fiber.Map{
 		"totalQuizzes":            quizCount,
 		"totalQuestions":          questionCount,
@@ -85,6 +99,8 @@ var GetAdminAnalytics = func(c *fiber.Ctx) error {
 		"totalUserSessions":          sessionCount, // Logins/Signups
 		"totalUsers":                 userCount,
 		"totalCertificatesAwarded":   certificateAwardedCount,
+		"timeOnSite":                 timeTotals,
+		"siteExtras":                 extraTotals,
 	}
 
 	response := fiber.Map{

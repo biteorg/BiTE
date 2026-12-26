@@ -76,11 +76,8 @@ func MakeChessPuzzleSatsRewardPayment() {
 
 			blinkClient := pkg.NewBlinkClient()
 
-			result, err := blinkClient.SendLnAddressPayment(types.LnAddressPaymentSendInput{
-				WalletId:  walletID,
-				LnAddress: savedSatsRewardAddress.Address,
-				Amount:    constants.SATS_PER_CHESS_PUZZLE_WIN,
-			})
+			result, err := blinkClient.PayLightningAddress(walletID, savedSatsRewardAddress.Address,
+				constants.SATS_PER_CHESS_PUZZLE_WIN, "BiTE chess puzzle reward")
 			if err != nil {
 				log.Printf("Error sending chess puzzle sats reward: %+v", err)
 				savedReward.Status = "FAILED"
@@ -91,7 +88,18 @@ func MakeChessPuzzleSatsRewardPayment() {
 				continue
 			}
 
-			transactionJson, err := json.Marshal(&result.LnAddressPaymentSend.Transaction)
+			// Only a payment Blink confirmed counts as COMPLETED.
+			if !result.Paid() {
+				log.Printf("Chess puzzle sats reward not paid for user %s: %s", eventData.UserID, result.Describe())
+				savedReward.Status = "FAILED"
+				savedReward.Info = fmt.Sprintf("%+v", *result)
+				if _, uerr := savedReward.Update(); uerr != nil {
+					log.Printf("Error updating unpaid chess puzzle sats reward: %+v", uerr)
+				}
+				continue
+			}
+
+			transactionJson, err := json.Marshal(&result.Transaction)
 			if err != nil {
 				log.Printf("Error marshalling chess puzzle transaction: %+v", err)
 				savedReward.Status = "FAILED"

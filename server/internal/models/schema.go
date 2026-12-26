@@ -596,3 +596,28 @@ type MathsWalletPayout struct {
 	CreatedAt     time.Time `gorm:"column:createdAt;index" json:"createdAt"`
 	UpdatedAt     time.Time `gorm:"column:updatedAt;index" json:"updatedAt"`
 }
+
+// SiteTime accumulates time a browser spends on the site with the tab
+// visible, per day and per area, from 30-second heartbeats.
+// VisitorID is a random ID kept in the browser; UserID is set when signed in.
+type SiteTime struct {
+	ID         string    `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	VisitorID  string    `gorm:"column:visitorID;not null;uniqueIndex:idx_site_time_visitor_day_area" json:"visitorID"`
+	UserID     *string   `gorm:"column:userID;default:null;index" json:"userID"`
+	Day        time.Time `gorm:"column:day;type:date;not null;uniqueIndex:idx_site_time_visitor_day_area;index" json:"day"`
+	Area       string    `gorm:"column:area;not null;uniqueIndex:idx_site_time_visitor_day_area;index" json:"area"` // MATHS_WALLETS, QUIZZES, OTHER
+	Seconds    int64     `gorm:"column:seconds;not null;default:0" json:"seconds"`
+	LastBeatAt time.Time `gorm:"column:lastBeatAt;not null" json:"lastBeatAt"`
+	CreatedAt  time.Time `gorm:"column:createdAt;index" json:"createdAt"`
+	UpdatedAt  time.Time `gorm:"column:updatedAt;index" json:"updatedAt"`
+}
+
+// MathsWalletLinkClick records a click on an outside learning link in
+// Maths Wallets content (Wikipedia, YouTube, ...).
+type MathsWalletLinkClick struct {
+	ID        string    `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	UserID    string    `gorm:"column:userID;not null;index" json:"userID"`
+	Href      string    `gorm:"column:href;type:text;not null" json:"href"`
+	PageSlug  string    `gorm:"column:pageSlug;default:'';index" json:"pageSlug"`
+	CreatedAt time.Time `gorm:"column:createdAt;index" json:"createdAt"`
+}

@@ -23,6 +23,7 @@ import (
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/quizunlock"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/ranking"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/satsreward"
+	"github.com/Tibz-Dankan/BiTE/internal/handlers/sitetime"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/sitevisit"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/status"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/user"
@@ -93,6 +94,8 @@ func main() {
 	mathsWalletGroup.Post("/wallets/:slug/agree", middlewares.Auth, mathswallet.AgreeWallet)
 	mathsWalletGroup.Post("/wallets/:slug/crack", middlewares.Auth, mathswallet.CrackWallet)
 	mathsWalletGroup.Post("/wallets/:slug/claim", middlewares.Auth, mathswallet.ClaimWalletPayout)
+	mathsWalletGroup.Post("/link-click", middlewares.Auth, mathswallet.PostLinkClick)
+	mathsWalletGroup.Get("/admin/analytics", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminGetAnalytics)
 	mathsWalletGroup.Get("/admin/wallets", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminGetWallets)
 	mathsWalletGroup.Put("/admin/wallets/:slug", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminPutWallet)
 	mathsWalletGroup.Patch("/admin/wallets/:slug/status", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminSetWalletStatus)
@@ -196,6 +199,12 @@ func main() {
 		return c.Next()
 	})
 	rankingGroup.Get("/users", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, ranking.GetUsersWithRanks)
+
+	// Time on site (heartbeats from visible tabs, signed in or not)
+	siteTimeGroup := app.Group("/api/v1/sitetime", func(c *fiber.Ctx) error {
+		return c.Next()
+	})
+	siteTimeGroup.Post("/beat", middlewares.SetUserInRequest, sitetime.PostBeat)
 
 	// Analytics
 	analyticsGroup := app.Group("/api/v1/analytics", func(c *fiber.Ctx) error {

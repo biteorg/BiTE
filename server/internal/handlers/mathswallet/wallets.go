@@ -3,6 +3,7 @@ package mathswallet
 import (
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/Tibz-Dankan/BiTE/internal/constants"
 	"github.com/Tibz-Dankan/BiTE/internal/models"
@@ -36,3 +37,6 @@ func maxPayoutSats() int64 {
 	}
 	return constants.MATHS_WALLET_DEFAULT_MAX_PAYOUT_SATS
 }
+
+// timeNow is a seam for tests.
+var timeNow = time.Now

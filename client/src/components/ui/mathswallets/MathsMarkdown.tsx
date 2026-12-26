@@ -6,6 +6,7 @@ import rehypeKatex from "rehype-katex";
 import { Link } from "react-router-dom";
 import { usePostHog } from "@posthog/react";
 import "katex/dist/katex.min.css";
+import { mathsWalletAPI } from "../../../api/mathsWallet";
 
 interface MathsMarkdownProps {
   markdown: string;
@@ -78,12 +79,16 @@ export const MathsMarkdown: React.FC<MathsMarkdownProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-(--primary) underline"
-                onClick={() =>
+                onClick={() => {
                   posthog?.capture("maths_wallets_link_click", {
                     href,
                     pageSlug,
-                  })
-                }
+                  });
+                  // Count it on BiTE too (only on real pages, not the editor preview).
+                  if (pageSlug) {
+                    mathsWalletAPI.recordLinkClick({ href, pageSlug }).catch(() => undefined);
+                  }
+                }}
               >
                 {children}
               </a>

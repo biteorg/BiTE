@@ -144,6 +144,22 @@ export type TAdminAnalytics = {
     totalUserSessions: number;
     totalUsers: number;
     totalCertificatesAwarded: number;
+    timeOnSite?: {
+      totalSeconds: number;
+      mathsWalletsSeconds: number;
+      quizzesSeconds: number;
+      chessSeconds: number;
+      uniqueVisitors: number;
+      activeUsers7d: number;
+      activeUsers30d: number;
+      trackingSince: string | null;
+    };
+    siteExtras?: {
+      visitorsByIP: number;
+      siteVisits30d: number;
+      signups30d: number;
+      verifiedRewardAddresses: number;
+    };
   };
 };
 

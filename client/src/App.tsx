@@ -9,6 +9,7 @@ import { AdminRoutes } from "./routes/adminRoutes";
 import { useGlobalRequestInterceptor } from "./hooks/use-global-request-interceptor";
 import { useAndroidBackButton } from "./hooks/useAndroidBackButton";
 import { PageCapturer } from "./components/ui/shared/PageCapturer";
+import { SiteTimeBeat } from "./components/ui/shared/SiteTimeBeat";
 import { LandingPage } from "./components/pages/common/LandingPage";
 import { InitSignInWithRefreshToken } from "./components/pages/auth/InitSignInWithRefreshToken";
 import { PrivacyPolicy } from "./components/pages/common/PrivacyPolicy";
@@ -30,6 +31,7 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <NotificationInitializer />
         <PageCapturer />
+        <SiteTimeBeat />
         <InitSignInWithRefreshToken />
         {!isLoggedIn && (
           <Fragment>

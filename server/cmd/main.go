@@ -81,6 +81,7 @@ func main() {
 	userGroup.Patch("/:id/image", middlewares.Auth, auth.UpdateUserImage)
 	userGroup.Patch("/:id", middlewares.Auth, auth.UpdateUser)
 	userGroup.Get("/", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, user.GetAllUsers)
+	userGroup.Get("/:id/activity", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, user.GetUserActivity)
 
 	// Maths Wallets content (wiki, wallet info, maths facts)
 	mathsWalletGroup := app.Group("/api/v1/mathswallet", func(c *fiber.Ctx) error {

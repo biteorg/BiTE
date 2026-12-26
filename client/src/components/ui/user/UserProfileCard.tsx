@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { Link } from "react-router-dom";
 import type { TAdminUser } from "../../../types/user";
 import { truncateString } from "../../../utils/truncateString";
 import { AppDate } from "../../../utils/appDate";
@@ -196,6 +197,14 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ user }) => {
           </div>
         ))}
       </div>
+
+      <Link
+        to={`/a/users/${user.id}/activity`}
+        className="mb-4 inline-flex items-center justify-center gap-2 rounded-md bg-(--primary)
+         px-3 py-2 text-xs font-semibold text-(--primary-foreground) hover:bg-(--primary-hover)"
+      >
+        <Activity className="w-3.5 h-3.5" /> Activity
+      </Link>
 
       {/* Locations and Sessions */}
       <div className="space-y-3 mt-auto">

@@ -2,7 +2,6 @@ package subscribers
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -77,29 +76,21 @@ func payMathsWalletPrize(payoutID string) {
 	}
 
 	blink := pkg.NewBlinkClient()
-	result, err := blink.SendLnAddressPayment(types.LnAddressPaymentSendInput{
-		WalletId:  os.Getenv("BLINK_WALLET_ID"),
-		LnAddress: addr.Address,
-		Amount:    p.AmountSats,
-	})
+	result, err := blink.PayLightningAddress(os.Getenv("BLINK_WALLET_ID"), addr.Address, p.AmountSats, "BiTE Maths Wallets prize")
 	if err != nil {
 		log.Printf("Maths wallet payout %s failed: %v", p.ID, err)
 		_ = payout.SetStatus(p.ID, "FAILED", err.Error(), addr.Address, nil)
 		return
 	}
 
-	send := result.LnAddressPaymentSend
-	txJSON, _ := json.Marshal(send.Transaction)
-	info := fmt.Sprintf("Blink status %s", send.Status)
-	if len(send.Errors) > 0 {
-		info = fmt.Sprintf("%s: %s", info, send.Errors[0].Message)
-	}
+	txJSON, _ := json.Marshal(result.Transaction)
+	info := result.Describe()
 
 	status := "FAILED"
-	switch send.Status {
-	case "SUCCESS", "ALREADY_PAID":
+	switch {
+	case result.Paid():
 		status = "COMPLETED"
-	case "PENDING":
+	case result.Pending():
 		status = "IN_FLIGHT"
 	}
 	if err := payout.SetStatus(p.ID, status, info, addr.Address, models.JSONB(txJSON)); err != nil {

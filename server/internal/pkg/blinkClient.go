@@ -331,3 +331,44 @@ func (c *BlinkClient) GetInvoicePaymentStatus(paymentRequest string) (string, er
 
 	return result.LnInvoicePaymentStatusByPaymentRequest.Status, nil
 }
+
+// SendIntraLedgerPayment pays another Blink wallet directly (free, instant).
+func (c *BlinkClient) SendIntraLedgerPayment(input types.IntraLedgerPaymentSendInput) (*types.IntraLedgerPaymentSendResponse, error) {
+	query := `
+        mutation IntraLedgerPaymentSend($input: IntraLedgerPaymentSendInput!) {
+            intraLedgerPaymentSend(input: $input) {
+                status
+                errors {
+                    message
+                    path
+                    code
+                }
+                transaction {
+                    id
+                    status
+                    direction
+                    memo
+                    createdAt
+                    settlementAmount
+                    settlementFee
+                    settlementCurrency
+                }
+            }
+        }
+    `
+
+	payload := map[string]interface{}{
+		"walletId":          input.WalletId,
+		"recipientWalletId": input.RecipientWalletId,
+		"amount":            input.Amount,
+	}
+	if input.Memo != "" {
+		payload["memo"] = input.Memo
+	}
+
+	var result types.IntraLedgerPaymentSendResponse
+	if err := c.ExecuteGraphQL(query, map[string]interface{}{"input": payload}, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}

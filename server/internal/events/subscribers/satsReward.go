@@ -128,11 +128,7 @@ func MakeSatsRewardPayment() {
 
 			blinkClient := pkg.NewBlinkClient()
 
-			result, err := blinkClient.SendLnAddressPayment(types.LnAddressPaymentSendInput{
-				WalletId:  walletID,
-				LnAddress: savedSatsRewardAddress.Address,
-				Amount:    satsRewardAmount,
-			})
+			result, err := blinkClient.PayLightningAddress(walletID, savedSatsRewardAddress.Address, satsRewardAmount, "BiTE quiz reward")
 
 			if err != nil {
 				log.Printf("Error sending sats reward: %+v", err)
@@ -148,7 +144,21 @@ func MakeSatsRewardPayment() {
 				continue
 			}
 
-			transactionJson, err := json.Marshal(&result.LnAddressPaymentSend.Transaction)
+			// Only a payment Blink confirmed counts. Anything else stays unpaid
+			// (reward remains PENDING) with Blink's answer recorded.
+			if !result.Paid() {
+				log.Printf("Sats reward not paid for user %s, quiz %s: %s", eventData.UserID, eventData.QuizID, result.Describe())
+				if err := saveSatsRewardOperation(models.SatsRewardOperation{
+					SatsRewardID: savedSatsReward.ID,
+					Status:       "FAILED",
+					Info:         fmt.Sprintf("%+v", *result),
+				}); err != nil {
+					log.Printf("Error creating sats reward operation: %+v", err)
+				}
+				continue
+			}
+
+			transactionJson, err := json.Marshal(&result.Transaction)
 			if err != nil {
 				log.Printf("Error Marshalling transaction:%+v\n", err)
 

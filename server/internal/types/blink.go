@@ -91,3 +91,19 @@ type LNURLPayInfo struct {
 	Metadata         string `json:"metadata,omitempty"`
 	Callback         string `json:"callback,omitempty"`
 }
+
+// IntraLedgerPaymentSend structures (Blink-to-Blink payment by wallet ID)
+type IntraLedgerPaymentSendInput struct {
+	WalletId          string `json:"walletId"`
+	RecipientWalletId string `json:"recipientWalletId"`
+	Amount            int64  `json:"amount"`
+	Memo              string `json:"memo,omitempty"`
+}
+
+type IntraLedgerPaymentSendResponse struct {
+	IntraLedgerPaymentSend struct {
+		Status      string             `json:"status"`
+		Errors      []GraphQLError     `json:"errors"`
+		Transaction *TransactionDetail `json:"transaction"`
+	} `json:"intraLedgerPaymentSend"`
+}

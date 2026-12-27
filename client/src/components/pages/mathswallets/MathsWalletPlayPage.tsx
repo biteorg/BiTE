@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFeatureFlagEnabled, usePostHog } from "@posthog/react";
-import { ArrowLeft, Loader2, PartyPopper } from "lucide-react";
+import { ArrowLeft, BookOpen, Loader2, PartyPopper } from "lucide-react";
 import { mathsWalletAPI } from "../../../api/mathsWallet";
 import {
   MATHS_LEVEL_NAMES,
@@ -12,6 +12,8 @@ import {
   type TMathsWalletScheme,
   isNumericScheme,
   SCHEME_NAMES,
+  SCHEME_WIKI_SLUG,
+  defaultInfoSlug,
   brainwalletHashes,
   normalisePhrase,
 } from "../../../types/mathsWallet";
@@ -146,7 +148,10 @@ export const MathsWalletPlayPage: React.FC = () => {
   const wallet: TMathsWallet | undefined = walletQuery.data?.data;
 
   const factsQuery = usePage(wallet?.factsSlug ?? "", !!wallet && !wallet.agreed);
-  const infoQuery = usePage(wallet?.infoSlug ?? "", !!wallet);
+  const infoQuery = usePage(
+    wallet ? wallet.infoSlug || defaultInfoSlug(wallet.scheme) : "",
+    !!wallet,
+  );
 
   useEffect(() => {
     if (wallet) posthog?.capture("maths_wallet_opened", { wallet: wallet.slug, level: wallet.level });
@@ -229,6 +234,14 @@ export const MathsWalletPlayPage: React.FC = () => {
                 <span className="text-lg font-bold text-(--primary)">{wallet.balanceSats} sats inside</span>
               )}
             </div>
+            {SCHEME_WIKI_SLUG[wallet.scheme] && (
+              <Link
+                to={`/u/maths-wallets/wiki/${SCHEME_WIKI_SLUG[wallet.scheme]}`}
+                className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit"
+              >
+                <BookOpen className="h-4 w-4" /> Learn the maths
+              </Link>
+            )}
           </header>
 
           {!wallet.agreed && wallet.status !== "CRACKED" && (
@@ -349,7 +362,11 @@ export const MathsWalletPlayPage: React.FC = () => {
 
           {wallet.status === "CRACKED" && !wallet.crackedByMe && (
             <p className="rounded-(--radius) border border-(--border) bg-(--card) p-4 text-(--muted-foreground)">
-              Someone has already cracked this wallet. A new puzzle is coming. Meanwhile, read how it was done in the wiki.
+              Someone has already cracked this wallet. A new puzzle is coming. Meanwhile,{" "}
+              <Link to={`/u/maths-wallets/wiki/${SCHEME_WIKI_SLUG[wallet.scheme]}`} className="text-(--primary) hover:underline">
+                read how it was done in the wiki
+              </Link>
+              .
             </p>
           )}
 

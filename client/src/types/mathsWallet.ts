@@ -99,6 +99,11 @@ export type TPutMathsWallet = {
   sideC?: number;
   hiddenSide?: "A" | "B" | "C";
   coefficients?: number[];
+  passphrase?: string;
+  primeP?: number;
+  primeQ?: number;
+  publicE?: number;
+  message?: number;
   hint: string;
   balanceSats: number;
   status: "ACTIVE" | "PAUSED";
@@ -125,16 +130,27 @@ export const caesarEncrypt = (plain: string, shift: number): string => {
     );
 };
 
-export type TMathsWalletScheme = "CAESAR" | "PYTHAGORAS" | "POLYNOMIAL";
+export type TMathsWalletScheme = "CAESAR" | "PYTHAGORAS" | "POLYNOMIAL" | "BRAINWALLET" | "RSA";
 
 export const SCHEME_NAMES: Record<TMathsWalletScheme, string> = {
   CAESAR: "Caesar cipher",
   PYTHAGORAS: "Pythagoras",
   POLYNOMIAL: "Polynomial chain",
+  BRAINWALLET: "Brainwallet",
+  RSA: "Small RSA",
+};
+
+export const SCHEME_LEVEL: Record<TMathsWalletScheme, number> = {
+  CAESAR: 1,
+  PYTHAGORAS: 1,
+  POLYNOMIAL: 1,
+  BRAINWALLET: 2,
+  RSA: 2,
 };
 
 /** True when the wallet's answer is a whole number rather than words. */
-export const isNumericScheme = (scheme: TMathsWalletScheme) => scheme !== "CAESAR";
+export const isNumericScheme = (scheme: TMathsWalletScheme) =>
+  scheme === "PYTHAGORAS" || scheme === "POLYNOMIAL" || scheme === "RSA";
 
 /** Same clue as the server builds for a Pythagoras wallet. */
 export const pythagorasClue = (a: number, b: number, c: number, hidden: "A" | "B" | "C") => {
@@ -153,3 +169,82 @@ export const evalPolynomial = (coeffs: number[], x: number) =>
 /** Same clue as the server builds for a polynomial-chain wallet: f(1)..f(5), f(6) = ? */
 export const polynomialClue = (coeffs: number[]) =>
   [1, 2, 3, 4, 5].map((x) => `f(${x}) = ${evalPolynomial(coeffs, x)}`).join(", ") + ", f(6) = ?";
+
+// ---- Level 2 helpers (same maths as the server) ----
+
+/** Lower-case and collapse spaces, as the server does before hashing. */
+export const normalisePhrase = (s: string) => s.toLowerCase().trim().split(/\s+/).filter(Boolean).join(" ");
+
+const toHex = (buf: ArrayBuffer) =>
+  Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+/** SHA-256(phrase) = the brainwallet's private key, and SHA-256 of that = its fingerprint. */
+export const brainwalletHashes = async (phrase: string) => {
+  const key = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalisePhrase(phrase)));
+  const fingerprint = await crypto.subtle.digest("SHA-256", key);
+  return { privateKey: toHex(key), fingerprint: toHex(fingerprint) };
+};
+
+export const brainwalletClue = (fingerprint: string) => `Fingerprint SHA-256(SHA-256(phrase)) = ${fingerprint}`;
+
+const modPow = (base: bigint, exp: bigint, mod: bigint) => {
+  let result = 1n;
+  base %= mod;
+  while (exp > 0n) {
+    if (exp & 1n) result = (result * base) % mod;
+    base = (base * base) % mod;
+    exp >>= 1n;
+  }
+  return result;
+};
+
+const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? a : gcd(b, a % b));
+
+/** Deterministic Miller-Rabin for numbers below 3.3 × 10^24. */
+export const isPrime = (n: number) => {
+  if (!Number.isSafeInteger(n) || n < 2) return false;
+  const N = BigInt(n);
+  for (const p of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) {
+    if (N === p) return true;
+    if (N % p === 0n) return false;
+  }
+  let d = N - 1n;
+  let r = 0;
+  while ((d & 1n) === 0n) {
+    d >>= 1n;
+    r++;
+  }
+  for (const a of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) {
+    let x = modPow(a, d, N);
+    if (x === 1n || x === N - 1n) continue;
+    let composite = true;
+    for (let i = 1; i < r; i++) {
+      x = (x * x) % N;
+      if (x === N - 1n) {
+        composite = false;
+        break;
+      }
+    }
+    if (composite) return false;
+  }
+  return true;
+};
+
+export const RSA_MAX_MODULUS = 1_000_000_000_000;
+
+/** Checks an RSA setup like the server does; returns the clue or the problem. */
+export const rsaPuzzle = (p: number, q: number, e: number, m: number): { clue?: string; error?: string } => {
+  if (!isPrime(p) || !isPrime(q)) return { error: "p and q must both be prime." };
+  if (p === q) return { error: "p and q must be different primes." };
+  const n = BigInt(p) * BigInt(q);
+  if (n > BigInt(RSA_MAX_MODULUS)) return { error: `n = p×q = ${n} is above the limit of 10¹².` };
+  const E = BigInt(e || 65537);
+  const phi = (BigInt(p) - 1n) * (BigInt(q) - 1n);
+  if (E < 3n || E >= phi || gcd(E, phi) !== 1n)
+    return { error: `e must be between 3 and φ(n)−1 = ${phi - 1n} and share no factor with φ(n) = ${phi}.` };
+  if (!Number.isSafeInteger(m) || m < 2 || BigInt(m) >= n) return { error: `The message m must be between 2 and n−1 = ${n - 1n}.` };
+  const c = modPow(BigInt(m), E, n);
+  return { clue: `n = ${n}, e = ${E}, c = ${c}. Find the message m.` };
+};

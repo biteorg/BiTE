@@ -12,6 +12,8 @@ import {
   type TMathsWalletScheme,
   isNumericScheme,
   SCHEME_NAMES,
+  brainwalletHashes,
+  normalisePhrase,
 } from "../../../types/mathsWallet";
 import { Button } from "../../ui/shared/Btn";
 import { MathsMarkdown } from "../../ui/mathswallets/MathsMarkdown";
@@ -46,6 +48,22 @@ ${COMMON_FACTS}`,
 - **Method of finite differences**: subtract each term from the next, then repeat on the new row. For a degree-$n$ polynomial, the $n$-th row is constant.
 - Extend the constant row, then add back up the rows to get $f(6)$.
 ${COMMON_FACTS}`,
+  BRAINWALLET: `## Before you play
+
+- A **brainwallet** turns a phrase you remember into a Bitcoin private key: $k = \\text{SHA-256}(\\text{phrase})$.
+- Popular around 2011–2015. Attackers hashed millions of common phrases and emptied every wallet whose phrase was guessable.
+- **SHA-256** is a one-way hash: easy to compute, practically impossible to reverse. The weakness is the *phrase*, not the maths.
+- You see the key's fingerprint, $\\text{SHA-256}(k)$. Guess phrases, hash them twice, and compare.
+- Use the **Try a phrase** tool below. It runs in your browser and doesn't use up your tries.
+${COMMON_FACTS}`,
+  RSA: `## Before you play
+
+- **RSA** (1977): public key $(n, e)$ with $n = p \\times q$ for two secret primes; message $m$ is encrypted as $c = m^e \\bmod n$.
+- To decrypt you need $d = e^{-1} \\bmod \\varphi(n)$, where $\\varphi(n) = (p-1)(q-1)$. That needs $p$ and $q$.
+- Real RSA uses 2048-bit $n$. In 1999, a 512-bit $n$ (RSA-155) was factored, retiring 512-bit keys.
+- This wallet's $n$ is at most $10^{12}$: small enough to factor by trial division up to $\\sqrt{n}$.
+- Factor $n$, compute $\\varphi(n)$ and $d$, then $m = c^d \\bmod n$. The key is $m$.
+${COMMON_FACTS}`,
 };
 
 const usePage = (slug: string, enabled: boolean) =>
@@ -55,6 +73,57 @@ const usePage = (slug: string, enabled: boolean) =>
     enabled: enabled && !!slug,
     retry: false,
   });
+
+/** Hashes guesses in the browser so players can test phrases without spending tries. */
+const PhraseTester: React.FC<{ clue: string }> = ({ clue }) => {
+  const [guess, setGuess] = useState("");
+  const [result, setResult] = useState<{ privateKey: string; fingerprint: string } | null>(null);
+  const target = (clue.match(/[0-9a-f]{64}/) ?? [""])[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!normalisePhrase(guess)) {
+      setResult(null);
+      return;
+    }
+    brainwalletHashes(guess).then((h) => !cancelled && setResult(h));
+    return () => {
+      cancelled = true;
+    };
+  }, [guess]);
+
+  const match = !!result && result.fingerprint === target;
+  return (
+    <div className="rounded-md border border-(--border) bg-(--background) p-3 flex flex-col gap-2 text-sm">
+      <p className="font-medium">Try a phrase (in your browser, free)</p>
+      <input
+        className="rounded-md border border-(--border) bg-(--background) px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-(--ring)"
+        placeholder="type a guess"
+        value={guess}
+        autoComplete="off"
+        onChange={(e) => setGuess(e.target.value)}
+      />
+      {result && (
+        <div className="font-mono text-xs break-all flex flex-col gap-1">
+          <span>
+            <span className="text-(--muted-foreground)">phrase used: </span>"{normalisePhrase(guess)}"
+          </span>
+          <span>
+            <span className="text-(--muted-foreground)">key = SHA-256(phrase): </span>
+            {result.privateKey}
+          </span>
+          <span>
+            <span className="text-(--muted-foreground)">fingerprint = SHA-256(key): </span>
+            {result.fingerprint}
+          </span>
+          <span className={match ? "text-(--primary) font-semibold" : "text-(--muted-foreground)"}>
+            {match ? "✓ Matches the wallet! Type this phrase in the box above." : "✗ Doesn't match the wallet's fingerprint."}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const MathsWalletPlayPage: React.FC = () => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
@@ -192,11 +261,11 @@ export const MathsWalletPlayPage: React.FC = () => {
             <section className="rounded-(--radius) border border-(--border) bg-(--card) p-4 flex flex-col gap-4">
               <div>
                 <p className="text-sm text-(--muted-foreground) mb-1">
-                  {isNumericScheme(wallet.scheme) ? "The wallet's puzzle:" : "The wallet's secret, encrypted:"}
+                  {wallet.scheme === "CAESAR" ? "The wallet's secret, encrypted:" : "The wallet's puzzle:"}
                 </p>
                 <p
                   className={`font-mono text-(--foreground) ${
-                    isNumericScheme(wallet.scheme) ? "text-lg sm:text-xl break-words" : "text-2xl sm:text-3xl tracking-widest break-all"
+                    wallet.scheme === "CAESAR" ? "text-2xl sm:text-3xl tracking-widest break-all" : "text-lg sm:text-xl break-all"
                   }`}
                 >
                   {wallet.clue}
@@ -217,9 +286,15 @@ export const MathsWalletPlayPage: React.FC = () => {
               >
                 <input
                   className={`flex-1 rounded-md border border-(--border) bg-(--background) px-3 py-2 font-mono
-                   focus:outline-none focus:ring-2 focus:ring-(--ring) ${isNumericScheme(wallet.scheme) ? "" : "uppercase"}`}
-                  placeholder={isNumericScheme(wallet.scheme) ? "Type a whole number" : "Type the decrypted words"}
-                  inputMode={wallet.scheme === "PYTHAGORAS" ? "numeric" : "text"}
+                   focus:outline-none focus:ring-2 focus:ring-(--ring) ${wallet.scheme === "CAESAR" ? "uppercase" : ""}`}
+                  placeholder={
+                    isNumericScheme(wallet.scheme)
+                      ? "Type a whole number"
+                      : wallet.scheme === "BRAINWALLET"
+                        ? "Type the phrase"
+                        : "Type the decrypted words"
+                  }
+                  inputMode={wallet.scheme === "PYTHAGORAS" || wallet.scheme === "RSA" ? "numeric" : "text"}
                   value={answer}
                   maxLength={200}
                   autoComplete="off"
@@ -229,6 +304,7 @@ export const MathsWalletPlayPage: React.FC = () => {
                   {crack.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Crack it"}
                 </Button>
               </form>
+              {wallet.scheme === "BRAINWALLET" && <PhraseTester clue={wallet.clue} />}
             </section>
           )}
 

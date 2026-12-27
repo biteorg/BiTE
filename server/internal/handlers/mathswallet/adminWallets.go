@@ -54,11 +54,18 @@ type putWalletInput struct {
 	HiddenSide string `json:"hiddenSide"`
 	// POLYNOMIAL: coefficients c0..cn, lowest power first (degree 1-4)
 	Coefficients []int64 `json:"coefficients"`
-	Hint         string  `json:"hint"`
-	BalanceSats  int64   `json:"balanceSats"`
-	Status       string  `json:"status"`
-	InfoSlug     string  `json:"infoSlug"`
-	FactsSlug    string  `json:"factsSlug"`
+	// BRAINWALLET (level 2): the weak phrase players must guess
+	Passphrase string `json:"passphrase"`
+	// RSA (level 2): primes p, q, public exponent e (0 = 65537), message m
+	PrimeP      int64  `json:"primeP"`
+	PrimeQ      int64  `json:"primeQ"`
+	PublicE     int64  `json:"publicE"`
+	Message     int64  `json:"message"`
+	Hint        string `json:"hint"`
+	BalanceSats int64  `json:"balanceSats"`
+	Status      string `json:"status"`
+	InfoSlug    string `json:"infoSlug"`
+	FactsSlug   string `json:"factsSlug"`
 }
 
 // AdminPutWallet creates a wallet or sets a NEW puzzle on an existing one.
@@ -84,10 +91,8 @@ var AdminPutWallet = func(c *fiber.Ctx) error {
 	switch {
 	case in.Title == "" || len(in.Title) > 200:
 		return fiber.NewError(fiber.StatusBadRequest, "Title is required (max 200 characters)!")
-	case in.Level < 1 || in.Level > 4:
-		return fiber.NewError(fiber.StatusBadRequest, "Level must be 1 to 4!")
-	case in.Scheme != "CAESAR" && in.Scheme != "PYTHAGORAS" && in.Scheme != "POLYNOMIAL":
-		return fiber.NewError(fiber.StatusBadRequest, "Scheme must be CAESAR, PYTHAGORAS or POLYNOMIAL!")
+	case schemeLevel(in.Scheme) == 0:
+		return fiber.NewError(fiber.StatusBadRequest, "Scheme must be CAESAR, PYTHAGORAS, POLYNOMIAL, BRAINWALLET or RSA!")
 	case in.Network != "LIGHTNING" && in.Network != "MAINCHAIN":
 		return fiber.NewError(fiber.StatusBadRequest, "Network must be LIGHTNING or MAINCHAIN!")
 	case in.Status != "ACTIVE" && in.Status != "PAUSED":
@@ -130,7 +135,21 @@ var AdminPutWallet = func(c *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusBadRequest, "Polynomial: "+err.Error())
 		}
 		clue, answerHash = c, mathsciphers.IntegerAnswerHash(slug, answer)
+	case "BRAINWALLET":
+		c, err := mathsciphers.BrainwalletPuzzle(in.Passphrase)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "Brainwallet: "+err.Error())
+		}
+		clue, answerHash = c, mathsciphers.PhraseAnswerHash(slug, in.Passphrase)
+	case "RSA":
+		c, answer, err := mathsciphers.RSAPuzzle(in.PrimeP, in.PrimeQ, in.PublicE, in.Message)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "RSA: "+err.Error())
+		}
+		clue, answerHash = c, mathsciphers.IntegerAnswerHash(slug, answer)
 	}
+	// A wallet's level follows from its scheme.
+	in.Level = schemeLevel(in.Scheme)
 
 	wallet := models.MathsWallet{}
 	payout := models.MathsWalletPayout{}
@@ -203,4 +222,15 @@ var AdminSetWalletStatus = func(c *fiber.Ctx) error {
 		"message": "Wallet is now " + status + ".",
 		"data":    nil,
 	})
+}
+
+// schemeLevel returns the Maths Wallets level of a scheme, or 0 if unknown.
+func schemeLevel(scheme string) int {
+	switch scheme {
+	case "CAESAR", "PYTHAGORAS", "POLYNOMIAL":
+		return 1
+	case "BRAINWALLET", "RSA":
+		return 2
+	}
+	return 0
 }

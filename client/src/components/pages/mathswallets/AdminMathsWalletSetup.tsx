@@ -11,6 +11,11 @@ import {
   polynomialClue,
   pythagorasClue,
   SCHEME_NAMES,
+  SCHEME_LEVEL,
+  brainwalletClue,
+  brainwalletHashes,
+  normalisePhrase,
+  rsaPuzzle,
   type TMathsWalletScheme,
   type TMathsWallet,
   type TMathsWalletPage,
@@ -42,6 +47,12 @@ export const AdminMathsWalletSetup: React.FC = () => {
   const [hiddenSide, setHiddenSide] = useState<"A" | "B" | "C">("C");
   const [degree, setDegree] = useState(2);
   const [coeffs, setCoeffs] = useState<number[]>([4, -3, 2, 0, 0]); // index = power of x
+  const [passphrase, setPassphrase] = useState("");
+  const [fingerprint, setFingerprint] = useState("");
+  const [primeP, setPrimeP] = useState(61);
+  const [primeQ, setPrimeQ] = useState(53);
+  const [publicE, setPublicE] = useState(17);
+  const [message, setMessage] = useState(65);
   const [answer, setAnswer] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
   const [shift, setShift] = useState(3);
@@ -78,6 +89,20 @@ export const AdminMathsWalletSetup: React.FC = () => {
     setFactsSlug(existing.factsSlug);
   }, [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    let cancelled = false;
+    if (normalisePhrase(passphrase).length < 3) {
+      setFingerprint("");
+      return;
+    }
+    brainwalletHashes(passphrase)
+      .then((h) => !cancelled && setFingerprint(h.fingerprint))
+      .catch(() => !cancelled && setFingerprint(""));
+    return () => {
+      cancelled = true;
+    };
+  }, [passphrase]);
+
   const save = useMutation({
     mutationFn: mathsWalletAPI.adminPutWallet,
     onSuccess: (res: { message: string }) => {
@@ -106,15 +131,24 @@ export const AdminMathsWalletSetup: React.FC = () => {
   const polyOk =
     usedCoeffs.every((c) => isInt(c) && c >= -1000 && c <= 1000) && usedCoeffs[degree] !== 0;
   const caesarOk = letters.length >= 3 && shift >= 1 && shift <= 25;
-  const puzzleOk = scheme === "CAESAR" ? caesarOk : scheme === "PYTHAGORAS" ? pythOk : polyOk;
-  const cluePreview =
-    scheme === "CAESAR"
-      ? answer
-        ? caesarEncrypt(answer, shift)
-        : "…"
-      : scheme === "PYTHAGORAS"
-        ? pythagorasClue(sideA, sideB, sideC, hiddenSide)
-        : polynomialClue(usedCoeffs);
+  const phraseLen = normalisePhrase(passphrase).length;
+  const brainOk = phraseLen >= 3 && phraseLen <= 100 && fingerprint !== "";
+  const rsa = rsaPuzzle(primeP, primeQ, publicE, message);
+  const rsaOk = !!rsa.clue;
+  const puzzleOk = {
+    CAESAR: caesarOk,
+    PYTHAGORAS: pythOk,
+    POLYNOMIAL: polyOk,
+    BRAINWALLET: brainOk,
+    RSA: rsaOk,
+  }[scheme];
+  const cluePreview = {
+    CAESAR: answer ? caesarEncrypt(answer, shift) : "…",
+    PYTHAGORAS: pythagorasClue(sideA, sideB, sideC, hiddenSide),
+    POLYNOMIAL: polynomialClue(usedCoeffs),
+    BRAINWALLET: fingerprint ? brainwalletClue(fingerprint) : "…",
+    RSA: rsa.clue ?? "…",
+  }[scheme];
   const answerPreview =
     scheme === "PYTHAGORAS"
       ? { A: sideA, B: sideB, C: sideC }[hiddenSide]
@@ -164,7 +198,7 @@ export const AdminMathsWalletSetup: React.FC = () => {
       </h1>
       <p className="text-sm text-(--muted-foreground) mb-6">
         {isNew
-          ? `Level 1 · ${SCHEME_NAMES[scheme]}. The answer is never stored, only its fingerprint, so note it somewhere safe.`
+          ? `Level ${SCHEME_LEVEL[scheme]} · ${SCHEME_NAMES[scheme]}. The answer is never stored, only its fingerprint, so note it somewhere safe.`
           : "The old answer can't be shown (only its fingerprint is kept). Saving sets a brand-new puzzle and clears the old crack."}
       </p>
 
@@ -192,9 +226,11 @@ export const AdminMathsWalletSetup: React.FC = () => {
             value={scheme}
             onChange={(e) => setScheme(e.target.value as TMathsWalletScheme)}
           >
-            <option value="CAESAR">Caesar cipher: find the hidden words</option>
-            <option value="PYTHAGORAS">Pythagoras: find the missing side of a right triangle</option>
-            <option value="POLYNOMIAL">Polynomial chain: find the next term, f(6)</option>
+            <option value="CAESAR">Level 1 · Caesar cipher: find the hidden words</option>
+            <option value="PYTHAGORAS">Level 1 · Pythagoras: find the missing side of a right triangle</option>
+            <option value="POLYNOMIAL">Level 1 · Polynomial chain: find the next term, f(6)</option>
+            <option value="BRAINWALLET">Level 2 · Brainwallet: guess the weak passphrase</option>
+            <option value="RSA">Level 2 · Small RSA: factor n and decrypt the message</option>
           </select>
         </label>
 
@@ -310,6 +346,59 @@ export const AdminMathsWalletSetup: React.FC = () => {
           </>
         )}
 
+        {scheme === "BRAINWALLET" && (
+          <>
+            <label className="flex flex-col gap-1 text-sm md:col-span-2">
+              Weak passphrase (players must guess this)
+              <div className="flex gap-2">
+                <input
+                  className={inputCls + " font-mono"}
+                  type={showAnswer ? "text" : "password"}
+                  autoComplete="off"
+                  value={passphrase}
+                  placeholder="to the moon"
+                  onChange={(e) => setPassphrase(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="rounded-md border border-(--border) px-3"
+                  onClick={() => setShowAnswer((v) => !v)}
+                  aria-label={showAnswer ? "Hide passphrase" : "Show passphrase"}
+                >
+                  {showAnswer ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <span className="text-xs text-(--muted-foreground)">
+                Case and extra spaces are ignored. Make it guessable from your hint: a famous saying, a slogan, a
+                dictionary word. That's the lesson.
+              </span>
+            </label>
+          </>
+        )}
+
+        {scheme === "RSA" && (
+          <>
+            {(
+              [
+                ["Prime p", primeP, setPrimeP],
+                ["Prime q", primeQ, setPrimeQ],
+                ["Public exponent e (0 = 65537)", publicE, setPublicE],
+                ["Secret message m (the key)", message, setMessage],
+              ] as [string, number, (v: number) => void][]
+            ).map(([label, value, set]) => (
+              <label key={label} className="flex flex-col gap-1 text-sm">
+                {label}
+                <input className={inputCls} type="number" min={0} value={value} onChange={(e) => set(Number(e.target.value))} />
+              </label>
+            ))}
+            <p className={`text-xs md:col-span-2 ${rsaOk ? "text-(--muted-foreground)" : "text-(--error)"}`}>
+              {rsaOk
+                ? `✓ n = ${(BigInt(primeP) * BigInt(primeQ)).toString()}. Players factor n, find d = e⁻¹ mod φ(n), then m = cᵈ mod n. Answer: ${message}`
+                : rsa.error}
+            </p>
+          </>
+        )}
+
         <div className="flex flex-col gap-1 text-sm md:col-span-2">
           Clue players will see
           <div className="md:col-span-2 rounded-md border border-(--border) bg-(--muted) px-3 py-2 font-mono min-h-[2.4rem] break-all">
@@ -327,7 +416,11 @@ export const AdminMathsWalletSetup: React.FC = () => {
                 ? "Julius liked the number of sides on a triangle."
                 : scheme === "PYTHAGORAS"
                   ? "Square the sides you know."
-                  : "Subtract each term from the next, then do it again."
+                  : scheme === "POLYNOMIAL"
+                    ? "Subtract each term from the next, then do it again."
+                    : scheme === "BRAINWALLET"
+                      ? "A three-word Bitcoin meme, all lowercase."
+                      : "n is small. Try dividing it by primes."
             }
             onChange={(e) => setHint(e.target.value)}
           />
@@ -382,12 +475,14 @@ export const AdminMathsWalletSetup: React.FC = () => {
             save.mutate({
               slug,
               title: title.trim(),
-              level: 1,
+              level: SCHEME_LEVEL[scheme],
               scheme,
               network,
               ...(scheme === "CAESAR" ? { answer, shift } : {}),
               ...(scheme === "PYTHAGORAS" ? { sideA, sideB, sideC, hiddenSide } : {}),
               ...(scheme === "POLYNOMIAL" ? { coefficients: usedCoeffs } : {}),
+              ...(scheme === "BRAINWALLET" ? { passphrase } : {}),
+              ...(scheme === "RSA" ? { primeP, primeQ, publicE, message } : {}),
               hint: hint.trim(),
               balanceSats: balance,
               status,

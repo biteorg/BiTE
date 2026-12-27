@@ -73,7 +73,12 @@ var CrackWallet = func(c *fiber.Ctx) error {
 	// number for Pythagoras and polynomial chains.
 	var given string
 	switch found.Scheme {
-	case "PYTHAGORAS", "POLYNOMIAL":
+	case "BRAINWALLET":
+		if mathsciphers.NormalisePhrase(body.Answer) == "" {
+			return fiber.NewError(fiber.StatusBadRequest, "Type the phrase you think made the key.")
+		}
+		given = mathsciphers.PhraseAnswerHash(found.Slug, body.Answer)
+	case "PYTHAGORAS", "POLYNOMIAL", "RSA":
 		n := mathsciphers.NormaliseInteger(body.Answer)
 		if n == "" {
 			return fiber.NewError(fiber.StatusBadRequest, "Type your answer as a whole number, like 29.")

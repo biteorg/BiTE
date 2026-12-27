@@ -96,7 +96,7 @@ export const MathsWalletsPage: React.FC = () => {
             <p className="text-sm text-(--muted-foreground)">
               <span className="font-medium">Maths:</span> {tier.maths}
             </p>
-            {tier.level > 1 && (
+            {tier.level > 2 && (
               <span
                 className="self-start rounded-full bg-(--muted) px-3 py-1 text-xs
                  font-medium text-(--muted-foreground)"

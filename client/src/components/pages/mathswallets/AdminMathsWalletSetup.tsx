@@ -7,6 +7,11 @@ import { mathsWalletAPI } from "../../../api/mathsWallet";
 import { useNotificationStore } from "../../../stores/notification";
 import {
   caesarEncrypt,
+  evalPolynomial,
+  polynomialClue,
+  pythagorasClue,
+  SCHEME_NAMES,
+  type TMathsWalletScheme,
   type TMathsWallet,
   type TMathsWalletPage,
 } from "../../../types/mathsWallet";
@@ -30,6 +35,13 @@ export const AdminMathsWalletSetup: React.FC = () => {
   const [slug, setSlug] = useState(params.slug ?? "");
   const [title, setTitle] = useState("");
   const [network, setNetwork] = useState<"LIGHTNING" | "MAINCHAIN">("LIGHTNING");
+  const [scheme, setScheme] = useState<TMathsWalletScheme>("CAESAR");
+  const [sideA, setSideA] = useState(20);
+  const [sideB, setSideB] = useState(21);
+  const [sideC, setSideC] = useState(29);
+  const [hiddenSide, setHiddenSide] = useState<"A" | "B" | "C">("C");
+  const [degree, setDegree] = useState(2);
+  const [coeffs, setCoeffs] = useState<number[]>([4, -3, 2, 0, 0]); // index = power of x
   const [answer, setAnswer] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
   const [shift, setShift] = useState(3);
@@ -58,6 +70,7 @@ export const AdminMathsWalletSetup: React.FC = () => {
   useEffect(() => {
     if (!existing) return;
     setTitle(existing.title);
+    setScheme(existing.scheme);
     setNetwork(existing.network);
     setHint(existing.hint);
     setBalance(existing.balanceSats || 100);
@@ -86,9 +99,42 @@ export const AdminMathsWalletSetup: React.FC = () => {
 
   const pages: TMathsWalletPage[] = pagesQuery.data?.data ?? [];
   const letters = answer.toUpperCase().replace(/[^A-Z]/g, "");
+  const isInt = (v: number) => Number.isInteger(v);
+  const pythOk =
+    [sideA, sideB, sideC].every((v) => isInt(v) && v >= 1 && v <= 100000) && sideA * sideA + sideB * sideB === sideC * sideC;
+  const usedCoeffs = coeffs.slice(0, degree + 1);
+  const polyOk =
+    usedCoeffs.every((c) => isInt(c) && c >= -1000 && c <= 1000) && usedCoeffs[degree] !== 0;
+  const caesarOk = letters.length >= 3 && shift >= 1 && shift <= 25;
+  const puzzleOk = scheme === "CAESAR" ? caesarOk : scheme === "PYTHAGORAS" ? pythOk : polyOk;
+  const cluePreview =
+    scheme === "CAESAR"
+      ? answer
+        ? caesarEncrypt(answer, shift)
+        : "…"
+      : scheme === "PYTHAGORAS"
+        ? pythagorasClue(sideA, sideB, sideC, hiddenSide)
+        : polynomialClue(usedCoeffs);
+  const answerPreview =
+    scheme === "PYTHAGORAS"
+      ? { A: sideA, B: sideB, C: sideC }[hiddenSide]
+      : scheme === "POLYNOMIAL"
+        ? evalPolynomial(usedCoeffs, 6)
+        : null;
+  const formula = usedCoeffs
+    .map((c, p) => ({ c, p }))
+    .reverse()
+    .filter(({ c }) => c !== 0)
+    .map(({ c, p }, i) => {
+      const sign = c < 0 ? (i === 0 ? "−" : " − ") : i === 0 ? "" : " + ";
+      const abs = Math.abs(c);
+      const coef = abs === 1 && p > 0 ? "" : String(abs);
+      const x = p === 0 ? "" : p === 1 ? "x" : `x${["", "", "²", "³", "⁴"][p]}`;
+      return `${sign}${coef}${x}`;
+    })
+    .join("") || "0";
   const slugOk = SLUG_RE.test(slug) && slug.length <= 80;
-  const canSave =
-    slugOk && title.trim() && letters.length >= 3 && shift >= 1 && shift <= 25 && balance >= 0 && !save.isPending;
+  const canSave = slugOk && title.trim() && puzzleOk && balance >= 0 && !save.isPending;
   const prizeNote =
     cap !== undefined && balance > cap ? ` (the winner gets ${cap}: the prize cap)` : "";
 
@@ -114,11 +160,11 @@ export const AdminMathsWalletSetup: React.FC = () => {
         <ArrowLeft className="h-4 w-4" /> Maths Wallets content
       </Link>
       <h1 className="text-2xl font-bold text-(--foreground) mb-1">
-        {isNew ? "New Caesar wallet" : `New puzzle for: ${existing?.title ?? slug}`}
+        {isNew ? `New ${SCHEME_NAMES[scheme]} wallet` : `New puzzle for: ${existing?.title ?? slug}`}
       </h1>
       <p className="text-sm text-(--muted-foreground) mb-6">
         {isNew
-          ? "Level 1 · Caesar cipher. The answer is never stored, only its fingerprint, so write it down somewhere safe."
+          ? `Level 1 · ${SCHEME_NAMES[scheme]}. The answer is never stored, only its fingerprint, so note it somewhere safe.`
           : "The old answer can't be shown (only its fingerprint is kept). Saving sets a brand-new puzzle and clears the old crack."}
       </p>
 
@@ -140,45 +186,134 @@ export const AdminMathsWalletSetup: React.FC = () => {
         </label>
 
         <label className="flex flex-col gap-1 text-sm md:col-span-2">
-          Secret answer (players must find this)
-          <div className="flex gap-2">
-            <input
-              className={inputCls + " font-mono uppercase"}
-              type={showAnswer ? "text" : "password"}
-              autoComplete="off"
-              value={answer}
-              placeholder="DONT TRUST VERIFY"
-              onChange={(e) => setAnswer(e.target.value)}
-            />
-            <button
-              type="button"
-              className="rounded-md border border-(--border) px-3"
-              onClick={() => setShowAnswer((v) => !v)}
-              aria-label={showAnswer ? "Hide answer" : "Show answer"}
-            >
-              {showAnswer ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-          <span className="text-xs text-(--muted-foreground)">
-            Only letters count when checking answers ({letters.length} letters). Spaces and punctuation are kept in the clue.
-          </span>
+          Wallet type
+          <select
+            className={inputCls}
+            value={scheme}
+            onChange={(e) => setScheme(e.target.value as TMathsWalletScheme)}
+          >
+            <option value="CAESAR">Caesar cipher: find the hidden words</option>
+            <option value="PYTHAGORAS">Pythagoras: find the missing side of a right triangle</option>
+            <option value="POLYNOMIAL">Polynomial chain: find the next term, f(6)</option>
+          </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-sm">
-          Shift k (1–25)
-          <input
-            className={inputCls}
-            type="number"
-            min={1}
-            max={25}
-            value={shift}
-            onChange={(e) => setShift(Number(e.target.value))}
-          />
-        </label>
-        <div className="flex flex-col gap-1 text-sm">
+        {scheme === "CAESAR" && (
+          <>
+            <label className="flex flex-col gap-1 text-sm md:col-span-2">
+              Secret answer (players must find this)
+              <div className="flex gap-2">
+                <input
+                  className={inputCls + " font-mono uppercase"}
+                  type={showAnswer ? "text" : "password"}
+                  autoComplete="off"
+                  value={answer}
+                  placeholder="DONT TRUST VERIFY"
+                  onChange={(e) => setAnswer(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="rounded-md border border-(--border) px-3"
+                  onClick={() => setShowAnswer((v) => !v)}
+                  aria-label={showAnswer ? "Hide answer" : "Show answer"}
+                >
+                  {showAnswer ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <span className="text-xs text-(--muted-foreground)">
+                Only letters count when checking answers ({letters.length} letters). Spaces and punctuation are kept in the clue.
+              </span>
+            </label>
+
+            <label className="flex flex-col gap-1 text-sm">
+              Shift k (1–25)
+              <input
+                className={inputCls}
+                type="number"
+                min={1}
+                max={25}
+                value={shift}
+                onChange={(e) => setShift(Number(e.target.value))}
+              />
+            </label>
+          </>
+        )}
+
+        {scheme === "PYTHAGORAS" && (
+          <>
+            {(
+              [
+                ["Leg a", sideA, setSideA],
+                ["Leg b", sideB, setSideB],
+                ["Hypotenuse c", sideC, setSideC],
+              ] as [string, number, (v: number) => void][]
+            ).map(([label, value, set]) => (
+              <label key={label} className="flex flex-col gap-1 text-sm">
+                {label}
+                <input className={inputCls} type="number" min={1} value={value} onChange={(e) => set(Number(e.target.value))} />
+              </label>
+            ))}
+            <label className="flex flex-col gap-1 text-sm">
+              Side players must find
+              <select
+                className={inputCls}
+                value={hiddenSide}
+                onChange={(e) => setHiddenSide(e.target.value as "A" | "B" | "C")}
+              >
+                <option value="C">Hypotenuse c</option>
+                <option value="A">Leg a</option>
+                <option value="B">Leg b</option>
+              </select>
+            </label>
+            <p className={`text-xs md:col-span-2 ${pythOk ? "text-(--muted-foreground)" : "text-(--error)"}`}>
+              {pythOk
+                ? `✓ ${sideA}² + ${sideB}² = ${sideC}² (${sideA * sideA} + ${sideB * sideB} = ${sideC * sideC}). Answer: ${answerPreview}`
+                : `${sideA}² + ${sideB}² = ${sideA * sideA + sideB * sideB}, but ${sideC}² = ${sideC * sideC}. Try a triple like 3-4-5, 5-12-13, 8-15-17 or 20-21-29.`}
+            </p>
+          </>
+        )}
+
+        {scheme === "POLYNOMIAL" && (
+          <>
+            <label className="flex flex-col gap-1 text-sm md:col-span-2">
+              Degree (highest power of x)
+              <select className={inputCls} value={degree} onChange={(e) => setDegree(Number(e.target.value))}>
+                {[1, 2, 3, 4].map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="md:col-span-2 grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {Array.from({ length: degree + 1 }, (_, i) => degree - i).map((p) => (
+                <label key={p} className="flex flex-col gap-1 text-sm">
+                  {p === 0 ? "Constant" : p === 1 ? "x" : `x${["", "", "²", "³", "⁴"][p]}`}
+                  <input
+                    className={inputCls}
+                    type="number"
+                    min={-1000}
+                    max={1000}
+                    value={coeffs[p]}
+                    onChange={(e) =>
+                      setCoeffs((prev) => prev.map((c, i) => (i === p ? Number(e.target.value) : c)))
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            <p className={`text-xs md:col-span-2 ${polyOk ? "text-(--muted-foreground)" : "text-(--error)"}`}>
+              {polyOk
+                ? `f(x) = ${formula}. Answer: f(6) = ${answerPreview}`
+                : "Each coefficient must be a whole number from −1000 to 1000, and the highest power can't be 0."}
+            </p>
+          </>
+        )}
+
+        <div className="flex flex-col gap-1 text-sm md:col-span-2">
           Clue players will see
-          <div className="rounded-md border border-(--border) bg-(--muted) px-3 py-2 font-mono min-h-[2.4rem] break-all">
-            {answer ? caesarEncrypt(answer, shift) : "…"}
+          <div className="md:col-span-2 rounded-md border border-(--border) bg-(--muted) px-3 py-2 font-mono min-h-[2.4rem] break-all">
+            {cluePreview}
           </div>
         </div>
 
@@ -187,7 +322,13 @@ export const AdminMathsWalletSetup: React.FC = () => {
           <input
             className={inputCls}
             value={hint}
-            placeholder="Julius liked the number of sides on a triangle."
+            placeholder={
+              scheme === "CAESAR"
+                ? "Julius liked the number of sides on a triangle."
+                : scheme === "PYTHAGORAS"
+                  ? "Square the sides you know."
+                  : "Subtract each term from the next, then do it again."
+            }
             onChange={(e) => setHint(e.target.value)}
           />
         </label>
@@ -242,10 +383,11 @@ export const AdminMathsWalletSetup: React.FC = () => {
               slug,
               title: title.trim(),
               level: 1,
-              scheme: "CAESAR",
+              scheme,
               network,
-              answer,
-              shift,
+              ...(scheme === "CAESAR" ? { answer, shift } : {}),
+              ...(scheme === "PYTHAGORAS" ? { sideA, sideB, sideC, hiddenSide } : {}),
+              ...(scheme === "POLYNOMIAL" ? { coefficients: usedCoeffs } : {}),
               hint: hint.trim(),
               balanceSats: balance,
               status,

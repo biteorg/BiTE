@@ -68,7 +68,7 @@ export type TMathsWallet = {
   slug: string;
   title: string;
   level: number;
-  scheme: "CAESAR";
+  scheme: TMathsWalletScheme;
   network: "LIGHTNING" | "MAINCHAIN";
   clue: string;
   hint: string;
@@ -90,10 +90,15 @@ export type TPutMathsWallet = {
   slug: string;
   title: string;
   level: number;
-  scheme: "CAESAR";
+  scheme: TMathsWalletScheme;
   network: "LIGHTNING" | "MAINCHAIN";
-  answer: string;
-  shift: number;
+  answer?: string;
+  shift?: number;
+  sideA?: number;
+  sideB?: number;
+  sideC?: number;
+  hiddenSide?: "A" | "B" | "C";
+  coefficients?: number[];
   hint: string;
   balanceSats: number;
   status: "ACTIVE" | "PAUSED";
@@ -119,3 +124,32 @@ export const caesarEncrypt = (plain: string, shift: number): string => {
       String.fromCharCode(65 + ((ch.charCodeAt(0) - 65 + k) % 26)),
     );
 };
+
+export type TMathsWalletScheme = "CAESAR" | "PYTHAGORAS" | "POLYNOMIAL";
+
+export const SCHEME_NAMES: Record<TMathsWalletScheme, string> = {
+  CAESAR: "Caesar cipher",
+  PYTHAGORAS: "Pythagoras",
+  POLYNOMIAL: "Polynomial chain",
+};
+
+/** True when the wallet's answer is a whole number rather than words. */
+export const isNumericScheme = (scheme: TMathsWalletScheme) => scheme !== "CAESAR";
+
+/** Same clue as the server builds for a Pythagoras wallet. */
+export const pythagorasClue = (a: number, b: number, c: number, hidden: "A" | "B" | "C") => {
+  const show = (name: string, v: number, h: boolean) => (h ? `${name} = ?` : `${name} = ${v}`);
+  return `Right triangle: ${show("leg a", a, hidden === "A")}, ${show("leg b", b, hidden === "B")}, ${show(
+    "hypotenuse c",
+    c,
+    hidden === "C",
+  )}`;
+};
+
+/** f(x) for coefficients c0..cn, lowest power first (Horner's method). */
+export const evalPolynomial = (coeffs: number[], x: number) =>
+  coeffs.reduceRight((acc, c) => acc * x + c, 0);
+
+/** Same clue as the server builds for a polynomial-chain wallet: f(1)..f(5), f(6) = ? */
+export const polynomialClue = (coeffs: number[]) =>
+  [1, 2, 3, 4, 5].map((x) => `f(${x}) = ${evalPolynomial(coeffs, x)}`).join(", ") + ", f(6) = ?";

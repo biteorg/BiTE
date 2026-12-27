@@ -2,6 +2,8 @@ package mathswallet
 
 import (
 	"log"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Tibz-Dankan/BiTE/internal/constants"
@@ -27,8 +29,8 @@ var CrackWallet = func(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body!")
 	}
-	if len(body.Answer) > 200 || mathsciphers.NormaliseLetters(body.Answer) == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "Type your answer using letters A to Z.")
+	if strings.TrimSpace(body.Answer) == "" || len(body.Answer) > 200 {
+		return fiber.NewError(fiber.StatusBadRequest, "Type your answer first.")
 	}
 
 	wallet := models.MathsWallet{}
@@ -67,7 +69,24 @@ var CrackWallet = func(c *fiber.Ctx) error {
 			"Too many attempts on this wallet. Do the maths on paper and try again in an hour.")
 	}
 
-	correct := mathsciphers.HashEqual(mathsciphers.AnswerHash(found.Slug, body.Answer), found.AnswerHash)
+	// Each scheme has its own kind of answer: letters for Caesar, a whole
+	// number for Pythagoras and polynomial chains.
+	var given string
+	switch found.Scheme {
+	case "PYTHAGORAS", "POLYNOMIAL":
+		n := mathsciphers.NormaliseInteger(body.Answer)
+		if n == "" {
+			return fiber.NewError(fiber.StatusBadRequest, "Type your answer as a whole number, like 29.")
+		}
+		value, _ := strconv.ParseInt(n, 10, 64)
+		given = mathsciphers.IntegerAnswerHash(found.Slug, value)
+	default:
+		if mathsciphers.NormaliseLetters(body.Answer) == "" {
+			return fiber.NewError(fiber.StatusBadRequest, "Type your answer using letters A to Z.")
+		}
+		given = mathsciphers.AnswerHash(found.Slug, body.Answer)
+	}
+	correct := mathsciphers.HashEqual(given, found.AnswerHash)
 	if err := attempt.Create(models.MathsWalletAttempt{
 		UserID: userID, MathsWalletID: found.ID, Correct: correct,
 	}); err != nil {

@@ -11,6 +11,7 @@ import {
 } from "../../../types/mathsWallet";
 import { PageNotFound } from "../common/PageNotFound";
 import { AdminWalletTable } from "../../ui/mathswallets/AdminWalletTable";
+import { ImportContentPack } from "../../ui/mathswallets/ImportContentPack";
 
 export const AdminMathsWalletsPage: React.FC = () => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
@@ -45,6 +46,8 @@ export const AdminMathsWalletsPage: React.FC = () => {
           <Plus className="h-4 w-4" /> New page
         </Link>
       </div>
+
+      {!isPending && !isError && <ImportContentPack existingSlugs={pages.map((p) => p.slug)} />}
 
       {isPending && <p className="text-(--muted-foreground)">Loading…</p>}
       {isError && <p className="text-(--error)">{(error as Error).message}</p>}

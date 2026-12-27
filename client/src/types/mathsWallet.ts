@@ -140,6 +140,19 @@ export const SCHEME_NAMES: Record<TMathsWalletScheme, string> = {
   RSA: "Small RSA",
 };
 
+/** Wiki page that explains the maths behind each scheme. */
+export const SCHEME_WIKI_SLUG: Record<TMathsWalletScheme, string> = {
+  CAESAR: "caesar-cipher",
+  PYTHAGORAS: "pythagorean-theorem",
+  POLYNOMIAL: "polynomial-chains",
+  BRAINWALLET: "brainwallets",
+  RSA: "rsa",
+};
+
+/** Info page used when a wallet has no info page of its own. */
+export const defaultInfoSlug = (scheme: TMathsWalletScheme): string =>
+  `wallet-info-${scheme.toLowerCase()}`;
+
 export const SCHEME_LEVEL: Record<TMathsWalletScheme, number> = {
   CAESAR: 1,
   PYTHAGORAS: 1,

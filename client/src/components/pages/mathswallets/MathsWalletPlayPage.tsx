@@ -9,22 +9,44 @@ import {
   PAYOUT_STATUS_TEXT,
   type TMathsWallet,
   type TMathsWalletPage,
+  type TMathsWalletScheme,
+  isNumericScheme,
+  SCHEME_NAMES,
 } from "../../../types/mathsWallet";
 import { Button } from "../../ui/shared/Btn";
 import { MathsMarkdown } from "../../ui/mathswallets/MathsMarkdown";
 import { NetworkChip, WalletStatusChip } from "../../ui/mathswallets/MathsWalletList";
 import { PageNotFound } from "../common/PageNotFound";
 
-const DEFAULT_FACTS = `## Before you play
-
+const COMMON_FACTS = `
 - This wallet is **deliberately weak**. That is the lesson.
-- It is guarded by a **Caesar cipher**: every letter is shifted along the alphabet by the same secret number $k$.
+- The first person to enter the right answer wins the wallet's sats.
+- Never put your own money into a Maths Wallet.
+`;
+
+const DEFAULT_FACTS: Record<TMathsWalletScheme, string> = {
+  CAESAR: `## Before you play
+
+- This wallet is guarded by a **Caesar cipher**: every letter is shifted along the alphabet by the same secret number $k$.
 - Encrypting: $E(x) = (x + k) \\bmod 26$, where A = 0, B = 1, …, Z = 25.
 - Decrypting: $D(y) = (y - k) \\bmod 26$.
 - There are only 25 useful keys. A patient human can try them all on paper.
-- The first person to type the hidden words wins the wallet's sats.
-- Never put your own money into a Maths Wallet.
-`;
+${COMMON_FACTS}`,
+  PYTHAGORAS: `## Before you play
+
+- This wallet's key is the **missing side of a right triangle**.
+- Pythagoras' theorem: for legs $a$, $b$ and hypotenuse $c$, $a^2 + b^2 = c^2$.
+- Missing hypotenuse: $c = \\sqrt{a^2 + b^2}$. Missing leg: $a = \\sqrt{c^2 - b^2}$.
+- Whole-number answers come from **Pythagorean triples** like 3-4-5 and 5-12-13.
+${COMMON_FACTS}`,
+  POLYNOMIAL: `## Before you play
+
+- This wallet's key is the **next term** of a sequence made by a hidden polynomial $f(x)$ of degree up to 4.
+- You see $f(1)$ to $f(5)$; the key is $f(6)$.
+- **Method of finite differences**: subtract each term from the next, then repeat on the new row. For a degree-$n$ polynomial, the $n$-th row is constant.
+- Extend the constant row, then add back up the rows to get $f(6)$.
+${COMMON_FACTS}`,
+};
 
 const usePage = (slug: string, enabled: boolean) =>
   useQuery({
@@ -128,7 +150,7 @@ export const MathsWalletPlayPage: React.FC = () => {
         <>
           <header className="flex flex-col gap-2">
             <p className="text-xs uppercase tracking-wide text-(--muted-foreground)">
-              Level {wallet.level} · {MATHS_LEVEL_NAMES[wallet.level]} · Caesar cipher
+              Level {wallet.level} · {MATHS_LEVEL_NAMES[wallet.level]} · {SCHEME_NAMES[wallet.scheme] ?? wallet.scheme}
             </p>
             <h1 className="text-2xl font-bold text-(--foreground)">{wallet.title}</h1>
             <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +166,7 @@ export const MathsWalletPlayPage: React.FC = () => {
             <section className="rounded-(--radius) border border-(--border) bg-(--card) p-4 flex flex-col gap-4">
               <h2 className="text-lg font-semibold">Maths facts (our Terms &amp; Conditions)</h2>
               <div className="max-h-[50vh] overflow-y-auto pr-2">
-                <MathsMarkdown markdown={facts?.bodyMarkdown || DEFAULT_FACTS} pageSlug={facts?.slug} />
+                <MathsMarkdown markdown={facts?.bodyMarkdown || DEFAULT_FACTS[wallet.scheme] || DEFAULT_FACTS.CAESAR} pageSlug={facts?.slug} />
               </div>
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -169,8 +191,14 @@ export const MathsWalletPlayPage: React.FC = () => {
           {wallet.agreed && wallet.status === "ACTIVE" && (
             <section className="rounded-(--radius) border border-(--border) bg-(--card) p-4 flex flex-col gap-4">
               <div>
-                <p className="text-sm text-(--muted-foreground) mb-1">The wallet's secret, encrypted:</p>
-                <p className="font-mono text-2xl sm:text-3xl tracking-widest break-all text-(--foreground)">
+                <p className="text-sm text-(--muted-foreground) mb-1">
+                  {isNumericScheme(wallet.scheme) ? "The wallet's puzzle:" : "The wallet's secret, encrypted:"}
+                </p>
+                <p
+                  className={`font-mono text-(--foreground) ${
+                    isNumericScheme(wallet.scheme) ? "text-lg sm:text-xl break-words" : "text-2xl sm:text-3xl tracking-widest break-all"
+                  }`}
+                >
                   {wallet.clue}
                 </p>
               </div>
@@ -188,9 +216,10 @@ export const MathsWalletPlayPage: React.FC = () => {
                 }}
               >
                 <input
-                  className="flex-1 rounded-md border border-(--border) bg-(--background) px-3 py-2 font-mono uppercase
-                   focus:outline-none focus:ring-2 focus:ring-(--ring)"
-                  placeholder="Type the decrypted words"
+                  className={`flex-1 rounded-md border border-(--border) bg-(--background) px-3 py-2 font-mono
+                   focus:outline-none focus:ring-2 focus:ring-(--ring) ${isNumericScheme(wallet.scheme) ? "" : "uppercase"}`}
+                  placeholder={isNumericScheme(wallet.scheme) ? "Type a whole number" : "Type the decrypted words"}
+                  inputMode={wallet.scheme === "PYTHAGORAS" ? "numeric" : "text"}
                   value={answer}
                   maxLength={200}
                   autoComplete="off"

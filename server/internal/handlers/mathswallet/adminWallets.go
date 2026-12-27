@@ -41,17 +41,24 @@ var AdminGetWallets = func(c *fiber.Ctx) error {
 }
 
 type putWalletInput struct {
-	Title       string `json:"title"`
-	Level       int    `json:"level"`
-	Scheme      string `json:"scheme"`
-	Network     string `json:"network"`
-	Answer      string `json:"answer"`
-	Shift       int    `json:"shift"`
-	Hint        string `json:"hint"`
-	BalanceSats int64  `json:"balanceSats"`
-	Status      string `json:"status"`
-	InfoSlug    string `json:"infoSlug"`
-	FactsSlug   string `json:"factsSlug"`
+	Title   string `json:"title"`
+	Level   int    `json:"level"`
+	Scheme  string `json:"scheme"`
+	Network string `json:"network"`
+	Answer  string `json:"answer"`
+	Shift   int    `json:"shift"`
+	// PYTHAGORAS: legs a, b and hypotenuse c; HiddenSide is A, B or C
+	SideA      int64  `json:"sideA"`
+	SideB      int64  `json:"sideB"`
+	SideC      int64  `json:"sideC"`
+	HiddenSide string `json:"hiddenSide"`
+	// POLYNOMIAL: coefficients c0..cn, lowest power first (degree 1-4)
+	Coefficients []int64 `json:"coefficients"`
+	Hint         string  `json:"hint"`
+	BalanceSats  int64   `json:"balanceSats"`
+	Status       string  `json:"status"`
+	InfoSlug     string  `json:"infoSlug"`
+	FactsSlug    string  `json:"factsSlug"`
 }
 
 // AdminPutWallet creates a wallet or sets a NEW puzzle on an existing one.
@@ -79,16 +86,12 @@ var AdminPutWallet = func(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Title is required (max 200 characters)!")
 	case in.Level < 1 || in.Level > 4:
 		return fiber.NewError(fiber.StatusBadRequest, "Level must be 1 to 4!")
-	case in.Scheme != "CAESAR":
-		return fiber.NewError(fiber.StatusBadRequest, "Only the CAESAR scheme is available so far!")
+	case in.Scheme != "CAESAR" && in.Scheme != "PYTHAGORAS" && in.Scheme != "POLYNOMIAL":
+		return fiber.NewError(fiber.StatusBadRequest, "Scheme must be CAESAR, PYTHAGORAS or POLYNOMIAL!")
 	case in.Network != "LIGHTNING" && in.Network != "MAINCHAIN":
 		return fiber.NewError(fiber.StatusBadRequest, "Network must be LIGHTNING or MAINCHAIN!")
 	case in.Status != "ACTIVE" && in.Status != "PAUSED":
 		return fiber.NewError(fiber.StatusBadRequest, "Status must be ACTIVE or PAUSED!")
-	case len(mathsciphers.NormaliseLetters(in.Answer)) < 3 || len(in.Answer) > 120:
-		return fiber.NewError(fiber.StatusBadRequest, "Answer needs at least 3 letters (max 120 characters)!")
-	case in.Shift < 1 || in.Shift > 25:
-		return fiber.NewError(fiber.StatusBadRequest, "Caesar shift must be 1 to 25!")
 	case in.BalanceSats < 0 || in.BalanceSats > 100000:
 		return fiber.NewError(fiber.StatusBadRequest, "Balance must be 0 to 100000 sats!")
 	case len(in.Hint) > 2000:
@@ -100,6 +103,33 @@ var AdminPutWallet = func(c *fiber.Ctx) error {
 				return fiber.NewError(fiber.StatusBadRequest, "Info/facts page: "+err.Error())
 			}
 		}
+	}
+
+	// Build the puzzle for this scheme. Only the clue and the answer's hash
+	// are stored, never the answer.
+	var clue, answerHash string
+	switch in.Scheme {
+	case "CAESAR":
+		if len(mathsciphers.NormaliseLetters(in.Answer)) < 3 || len(in.Answer) > 120 {
+			return fiber.NewError(fiber.StatusBadRequest, "Answer needs at least 3 letters (max 120 characters)!")
+		}
+		if in.Shift < 1 || in.Shift > 25 {
+			return fiber.NewError(fiber.StatusBadRequest, "Caesar shift must be 1 to 25!")
+		}
+		clue = mathsciphers.CaesarEncrypt(in.Answer, in.Shift)
+		answerHash = mathsciphers.AnswerHash(slug, in.Answer)
+	case "PYTHAGORAS":
+		c, answer, err := mathsciphers.PythagorasPuzzle(in.SideA, in.SideB, in.SideC, in.HiddenSide)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "Pythagoras: "+err.Error())
+		}
+		clue, answerHash = c, mathsciphers.IntegerAnswerHash(slug, answer)
+	case "POLYNOMIAL":
+		c, answer, err := mathsciphers.PolynomialPuzzle(in.Coefficients)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, "Polynomial: "+err.Error())
+		}
+		clue, answerHash = c, mathsciphers.IntegerAnswerHash(slug, answer)
 	}
 
 	wallet := models.MathsWallet{}
@@ -125,9 +155,9 @@ var AdminPutWallet = func(c *fiber.Ctx) error {
 		Level:       in.Level,
 		Scheme:      in.Scheme,
 		Network:     in.Network,
-		Clue:        mathsciphers.CaesarEncrypt(in.Answer, in.Shift),
+		Clue:        clue,
 		Hint:        strings.TrimSpace(in.Hint),
-		AnswerHash:  mathsciphers.AnswerHash(slug, in.Answer),
+		AnswerHash:  answerHash,
 		BalanceSats: in.BalanceSats,
 		Status:      in.Status,
 		InfoSlug:    in.InfoSlug,

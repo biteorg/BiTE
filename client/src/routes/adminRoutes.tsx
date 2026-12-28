@@ -39,7 +39,6 @@ import { useAuthStore } from "../stores/auth";
 import { useFeatureFlagEnabled } from "@posthog/react";
 import { AdminMathsWalletsPage } from "../components/pages/mathswallets/AdminMathsWalletsPage";
 import { AdminMathsWalletEditor } from "../components/pages/mathswallets/AdminMathsWalletEditor";
-import { AdminMathsWalletSetup } from "../components/pages/mathswallets/AdminMathsWalletSetup";
 import { AdminUserActivityPage } from "../components/pages/user/AdminUserActivityPage";
 
 // Site-wide admin pages that limited (paywall) admins don't get.
@@ -52,8 +51,6 @@ const FULL_ADMIN_ONLY_PATHS = [
   "/a/maths-wallets",
   "/a/maths-wallets/new",
   "/a/maths-wallets/:slug/edit",
-  "/a/maths-wallets/wallet/new",
-  "/a/maths-wallets/wallet/:slug",
 ];
 
 export const AdminRoutes: React.FC = () => {
@@ -212,20 +209,6 @@ export const AdminRoutes: React.FC = () => {
         path: "/a/maths-wallets/:slug/edit",
         showInSidebar: false,
         element: <AdminMathsWalletEditor />,
-      },
-      {
-        title: "New Maths Wallet",
-        icon: <Wallet className="h-4 w-4" />,
-        path: "/a/maths-wallets/wallet/new",
-        showInSidebar: false,
-        element: <AdminMathsWalletSetup />,
-      },
-      {
-        title: "Maths Wallet Puzzle",
-        icon: <Wallet className="h-4 w-4" />,
-        path: "/a/maths-wallets/wallet/:slug",
-        showInSidebar: false,
-        element: <AdminMathsWalletSetup />,
       },
       {
         title: "Settings",

@@ -147,6 +147,7 @@ func puzzleAccount(c *fiber.Ctx) (models.MathsWallet, models.MathsWalletUserPuzz
 	if err != nil {
 		return w, p, acc, fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
+	_ = models.RecordWalletOpen(userID, acc.Kind)
 	return w, p, acc, nil
 }
 
@@ -212,4 +213,64 @@ var CrackMyPuzzleWallet = func(c *fiber.Ctx) error {
 // their own copy of a wallet (POST /mathswallet/my/:slug/crack).
 var CrackRetired = func(c *fiber.Ctx) error {
 	return fiber.NewError(fiber.StatusGone, "Each player now has their own copy of this wallet. Reload the page.")
+}
+
+// AdminWalletStats gives the admin how each wallet type is used.
+// GET /api/v1/mathswallet/admin/stats
+var AdminWalletStats = func(c *fiber.Ctx) error {
+	w := models.MathsWallet{}
+	types, err := w.FindAll()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	puzzleStats, err := models.PuzzleTypeStats()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	byID := map[string]models.WalletTypeStats{}
+	for _, s := range puzzleStats {
+		byID[s.WalletID] = s
+	}
+	lnKinds := []string{"HUB", "SEED", "LATTICE", "HASH"}
+	lnStats, err := models.LightningKindStats(lnKinds)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+
+	// "Opened every type" counts open (not paused) puzzle types per level.
+	levelKinds := map[int][]string{3: {"HUB", "SEED"}, 4: {"LATTICE", "HASH"}}
+	var puzzleRows []fiber.Map
+	for _, t := range types {
+		s := byID[t.ID]
+		left := constants.MATHS_WALLET_FIRST_CRACK_GIFTS - s.Gifts
+		if left < 0 {
+			left = 0
+		}
+		puzzleRows = append(puzzleRows, fiber.Map{
+			"slug": t.Slug, "title": t.Title, "level": t.Level, "scheme": t.Scheme, "status": t.Status,
+			"players": s.Players, "cracked": s.Cracked, "giftsGiven": s.Gifts, "giftsLeft": left, "balanceSats": s.BalanceSats,
+		})
+		if t.Status != "PAUSED" {
+			levelKinds[t.Level] = append(levelKinds[t.Level], models.PuzzleLedgerKind(t.ID))
+		}
+	}
+	var all []string
+	var levels []fiber.Map
+	for level := 1; level <= 4; level++ {
+		n, err := models.PeopleWhoOpenedAll(levelKinds[level])
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		}
+		levels = append(levels, fiber.Map{"level": level, "types": len(levelKinds[level]), "openedAll": n})
+		all = append(all, levelKinds[level]...)
+	}
+	everything, err := models.PeopleWhoOpenedAll(all)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(fiber.Map{"status": "success", "data": fiber.Map{
+		"puzzleTypes": puzzleRows, "lightning": lnStats, "levels": levels,
+		"allTypes": len(all), "openedEverything": everything,
+		"note": "Seed and Level 4 opens are counted from this update onwards.",
+	}})
 }

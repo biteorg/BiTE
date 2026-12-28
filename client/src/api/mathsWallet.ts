@@ -140,6 +140,8 @@ class MathsWalletAPI {
 
   crackMyPuzzleWallet = async ({ slug, answer }: { slug: string; answer: string }) =>
     this.send("POST", `/my/${encodeURIComponent(slug)}/crack`, { answer });
+
+  adminGetStats = async () => this.send("GET", "/admin/stats");
 }
 
 export const mathsWalletAPI = new MathsWalletAPI();

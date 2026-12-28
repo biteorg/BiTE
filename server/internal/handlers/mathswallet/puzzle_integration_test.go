@@ -25,7 +25,7 @@ func puzzleApp(t *testing.T, userID string, fake *fakeLedgerBlink) *fiber.App {
 func newWalletType(t *testing.T, scheme, status string) models.MathsWallet {
 	t.Helper()
 	w := models.MathsWallet{}
-	saved, err := w.Save(models.MathsWallet{Slug: "t-" + uuid.New().String()[:8], Title: "Test " + scheme, Level: 1,
+	saved, err := w.Save(models.MathsWallet{Slug: "t-" + uuid.New().String()[:8], Title: "Test " + scheme, Level: schemeLevel(scheme),
 		Scheme: scheme, Network: "LIGHTNING", Clue: "old shared clue", AnswerHash: "x", BalanceSats: 100, Status: status})
 	if err != nil {
 		t.Fatal(err)

@@ -70,8 +70,10 @@ func TestMathsWalletOnlyOneCrackerWins(t *testing.T) {
 	if after.Status != "CRACKED" || after.BalanceSats != 0 || after.CrackedByUserID == "" || after.CrackedAt == nil {
 		t.Fatalf("wallet not properly cracked: %+v", after)
 	}
-	if ok, _ := w.SetOpenStatus(saved.Slug, "ACTIVE"); ok {
-		t.Fatal("a cracked wallet must not be reopened without a new puzzle")
+	// Since every player has their own copy, a wallet type that was cracked
+	// under the old shared-prize game can still be paused and opened.
+	if ok, _ := w.SetOpenStatus(saved.Slug, "PAUSED"); !ok {
+		t.Fatal("an old cracked wallet type must be pausable")
 	}
 
 	// A new puzzle resets the crack record.

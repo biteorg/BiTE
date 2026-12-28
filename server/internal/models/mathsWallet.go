@@ -114,7 +114,7 @@ func (w *MathsWallet) TryMarkCracked(walletID, userID string) (bool, int64, erro
 // SetOpenStatus switches a non-cracked wallet between ACTIVE and PAUSED.
 func (w *MathsWallet) SetOpenStatus(slug, status string) (bool, error) {
 	res := db.Model(&MathsWallet{}).
-		Where("slug = ? AND status IN ?", slug, []string{"ACTIVE", "PAUSED"}).
+		Where("slug = ? AND status IN ?", slug, []string{"ACTIVE", "PAUSED", "CRACKED"}).
 		Update("status", status)
 	return res.RowsAffected == 1, res.Error
 }

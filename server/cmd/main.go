@@ -101,6 +101,7 @@ func main() {
 	mathsWalletGroup.Put("/admin/wallets/:slug", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminPutWallet)
 	mathsWalletGroup.Patch("/admin/wallets/:slug/status", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminSetWalletStatus)
 	mathsWalletGroup.Get("/admin/ledger", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminLedgerSummary)
+	mathsWalletGroup.Get("/admin/stats", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminWalletStats)
 	mathsWalletGroup.Get("/my/:slug", middlewares.Auth, mathswallet.GetMyPuzzleWallet)
 	mathsWalletGroup.Post("/my/:slug/crack", middlewares.Auth, mathswallet.CrackMyPuzzleWallet)
 	mathsWalletGroup.Get("/ledger/:kind", middlewares.Auth, mathswallet.GetLedgerAccount)

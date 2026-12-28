@@ -100,6 +100,12 @@ func main() {
 	mathsWalletGroup.Get("/admin/wallets", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminGetWallets)
 	mathsWalletGroup.Put("/admin/wallets/:slug", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminPutWallet)
 	mathsWalletGroup.Patch("/admin/wallets/:slug/status", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminSetWalletStatus)
+	mathsWalletGroup.Get("/admin/ledger", middlewares.Auth, middlewares.IsAdmin, middlewares.IsFullAdmin, mathswallet.AdminLedgerSummary)
+	mathsWalletGroup.Get("/ledger/:kind", middlewares.Auth, mathswallet.GetLedgerAccount)
+	mathsWalletGroup.Post("/ledger/:kind/receive", middlewares.Auth, mathswallet.CreateLedgerInvoice)
+	mathsWalletGroup.Get("/ledger/:kind/invoices/:id", middlewares.Auth, mathswallet.GetLedgerInvoice)
+	mathsWalletGroup.Post("/ledger/:kind/send", middlewares.Auth, mathswallet.SendLedgerToBlink)
+	mathsWalletGroup.Post("/ledger/:kind/transfer", middlewares.Auth, mathswallet.TransferLedger)
 
 	// Quiz Category
 	quizCategoryGroup := app.Group("/api/v1/quizcategory", func(c *fiber.Ctx) error {

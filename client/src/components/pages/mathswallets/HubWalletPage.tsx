@@ -76,14 +76,13 @@ export const HubWalletPage: React.FC = () => {
         <p className="text-(--muted-foreground) max-w-2xl">
           Built like BlueWallet: one Lightning node (BitcoinHighSchool.com&apos;s Blink wallet), many accounts. Every
           payment you make is approved by a secp256k1 Schnorr signature from a key that only exists on this device.{" "}
-          <a
-            href="https://en.wikipedia.org/wiki/Elliptic-curve_cryptography"
-            target="_blank"
-            rel="noreferrer"
-            className="text-(--primary) hover:underline"
-          >
+          <Link to="/u/maths-wallets/wiki/schnorr-signatures" className="text-(--primary) hover:underline">
             Learn the maths
-          </a>
+          </Link>{" "}
+          ·{" "}
+          <Link to="/u/maths-wallets/wiki/wallet-info-hub" className="text-(--primary) hover:underline">
+            About this wallet
+          </Link>
         </p>
       </div>
 

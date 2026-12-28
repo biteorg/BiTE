@@ -26,6 +26,7 @@ const (
 	LedgerEntryTransferIn  = "TRANSFER_IN"
 	LedgerEntryTransferOut = "TRANSFER_OUT"
 	LedgerEntryReversal    = "REVERSAL"
+	LedgerEntryGift        = "GIFT"
 
 	LedgerEntryPending = "PENDING"
 	LedgerEntrySettled = "SETTLED"

@@ -134,6 +134,12 @@ class MathsWalletAPI {
     });
     return jsonOrThrow(response);
   };
+
+  // ---- Puzzle wallets: the user's own copy ----
+  getMyPuzzleWallet = async (slug: string) => this.send("GET", `/my/${encodeURIComponent(slug)}`);
+
+  crackMyPuzzleWallet = async ({ slug, answer }: { slug: string; answer: string }) =>
+    this.send("POST", `/my/${encodeURIComponent(slug)}/crack`, { answer });
 }
 
 export const mathsWalletAPI = new MathsWalletAPI();

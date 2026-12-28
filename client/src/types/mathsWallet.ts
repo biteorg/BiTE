@@ -273,7 +273,7 @@ export type TLedgerAccount = {
 
 export type TLedgerEntry = {
   id: string;
-  kind: "RECEIVE" | "SEND" | "TRANSFER_IN" | "TRANSFER_OUT" | "REVERSAL";
+  kind: "RECEIVE" | "SEND" | "TRANSFER_IN" | "TRANSFER_OUT" | "REVERSAL" | "GIFT";
   amountSats: number;
   status: "PENDING" | "SETTLED" | "FAILED";
   counterparty: string;
@@ -304,4 +304,22 @@ export type TLedgerInvoice = {
   paymentRequest: string;
   status: "PENDING" | "PAID" | "EXPIRED";
   expiresAt: string;
+};
+
+// ---- Puzzle wallets (Levels 1-2): each user's own copy ----
+
+export type TUserPuzzle = {
+  id: string;
+  clue: string;
+  hint: string;
+  crackedAt: string | null;
+  giftSats: number;
+};
+
+export type TPuzzleWalletView = TLedgerView & {
+  puzzle: TUserPuzzle;
+  cracked: boolean;
+  giftsLeft: number;
+  giftSats: number;
+  ledgerKind: string;
 };

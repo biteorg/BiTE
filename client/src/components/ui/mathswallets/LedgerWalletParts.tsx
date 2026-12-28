@@ -2,10 +2,9 @@ import React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Copy, KeyRound, Zap } from "lucide-react";
-import { mathsWalletAPI } from "../../../api/mathsWallet";
 import type { TLedgerEntry, TLedgerInvoice, TLedgerView } from "../../../types/mathsWallet";
 
-import { buttonClass, inputClass, short, type TSigner } from "../../../utils/ledgerWallet";
+import { buttonClass, inputClass, short, type TLedgerCall } from "../../../utils/ledgerWallet";
 
 // Parts shared by the Lightning Maths Wallets (Hub, Seed, …).
 
@@ -53,29 +52,29 @@ export const BalanceCard: React.FC<{ view: TLedgerView; note: React.ReactNode }>
   </Card>
 );
 
-export const ReceiveCard: React.FC<{ kind: string; capSats: number; sign: TSigner; onPaid: () => void }> = ({
-  kind,
-  capSats,
-  sign,
-  onPaid,
-}) => {
+export const ReceiveCard: React.FC<{
+  kind: string;
+  capSats: number;
+  call: TLedgerCall;
+  onPaid: () => void;
+  pollMs?: number;
+}> = ({ kind, capSats, call, onPaid, pollMs = 3000 }) => {
   const [amount, setAmount] = React.useState("");
   const [invoice, setInvoice] = React.useState<TLedgerInvoice | null>(null);
 
   const create = useMutation({
     mutationFn: () => {
       const body = JSON.stringify({ amountSats: Number(amount) });
-      return mathsWalletAPI.ledgerRequest(kind, "POST", "/receive", body, sign("receive", body));
+      return call("receive", "POST", "/receive", body);
     },
     onSuccess: (res) => setInvoice(res.data),
   });
 
   const { data: status } = useQuery({
     queryKey: ["ledgerInvoice", kind, invoice?.id],
-    queryFn: () =>
-      mathsWalletAPI.ledgerRequest(kind, "GET", `/invoices/${encodeURIComponent(invoice!.id)}`, undefined, sign("invoice", "")),
+    queryFn: () => call("invoice", "GET", `/invoices/${encodeURIComponent(invoice!.id)}`),
     enabled: !!invoice && invoice.status === "PENDING",
-    refetchInterval: 3000,
+    refetchInterval: pollMs,
   });
 
   React.useEffect(() => {
@@ -133,15 +132,14 @@ export const ReceiveCard: React.FC<{ kind: string; capSats: number; sign: TSigne
 type SendMode = "send" | "transfer";
 
 export const SendCard: React.FC<{
-  kind: string;
-  sign: TSigner;
+  call: TLedgerCall;
   canSign: boolean;
   cantSignNote: string;
   buttonLabel: string;
   onDone: () => void;
   /** Puzzle wallets: the key (puzzle answer) is typed for every send. */
   keyLabel?: string;
-}> = ({ kind, sign, canSign, cantSignNote, buttonLabel, onDone, keyLabel }) => {
+}> = ({ call, canSign, cantSignNote, buttonLabel, onDone, keyLabel }) => {
   const [mode, setMode] = React.useState<SendMode>("send");
   const [key, setKey] = React.useState("");
   const [to, setTo] = React.useState("");
@@ -156,7 +154,7 @@ export const SendCard: React.FC<{
         mode === "send"
           ? JSON.stringify({ address: to.trim(), amountSats, ...withKey })
           : JSON.stringify({ toAccountID: to.trim(), amountSats, ...withKey });
-      return mathsWalletAPI.ledgerRequest(kind, "POST", `/${mode}`, body, sign(mode, body));
+      return call(mode, "POST", `/${mode}`, body);
     },
     onSuccess: (res) => {
       setMessage(res.message || (mode === "send" ? `Sent ${amount} sats.` : `Moved ${amount} sats.`));

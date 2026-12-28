@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useFeatureFlagEnabled } from "@posthog/react";
-import { Lock, LockOpen, ShieldCheck, Atom, Zap, Link2, Sprout } from "lucide-react";
+import { Lock, LockOpen, ShieldCheck, Atom, Zap, Link2, Sprout, Grid3x3, Network } from "lucide-react";
 import { PageNotFound } from "../common/PageNotFound";
 import { MathsWikiList } from "../../ui/mathswallets/MathsWikiList";
 import { MathsWalletList } from "../../ui/mathswallets/MathsWalletList";
@@ -104,6 +104,38 @@ export const MathsWalletsPage: React.FC = () => {
             </span>
           </div>
         </Link>
+        <Link
+          to="/u/maths-wallets/lattice"
+          className="rounded-(--radius) border border-(--border) bg-(--card) p-5 flex items-center gap-4
+           hover:border-(--primary) transition-colors"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-(--primary)/10 text-(--primary)">
+            <Grid3x3 className="h-6 w-6" />
+          </span>
+          <div className="flex flex-col">
+            <span className="text-xs uppercase tracking-wide text-(--muted-foreground)">
+              Level 4 · Future Standard? · Testing
+            </span>
+            <span className="text-lg font-semibold text-(--card-foreground)">Lattice wallet</span>
+            <span className="text-sm text-(--muted-foreground)">Hypothetical post-quantum: 12 words grow an ML-DSA (lattice) key, NIST FIPS 204.</span>
+          </div>
+        </Link>
+        <Link
+          to="/u/maths-wallets/hash"
+          className="rounded-(--radius) border border-(--border) bg-(--card) p-5 flex items-center gap-4
+           hover:border-(--primary) transition-colors"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-(--primary)/10 text-(--primary)">
+            <Network className="h-6 w-6" />
+          </span>
+          <div className="flex flex-col">
+            <span className="text-xs uppercase tracking-wide text-(--muted-foreground)">
+              Level 4 · Future Standard? · Testing
+            </span>
+            <span className="text-lg font-semibold text-(--card-foreground)">Hash wallet</span>
+            <span className="text-sm text-(--muted-foreground)">Hypothetical post-quantum: 12 words grow an SLH-DSA key built only from hashes, NIST FIPS 205.</span>
+          </div>
+        </Link>
         <div
           className="rounded-(--radius) border border-dashed border-(--border) p-4 flex items-center gap-3
            text-(--muted-foreground)"
@@ -141,14 +173,6 @@ export const MathsWalletsPage: React.FC = () => {
             <p className="text-sm text-(--muted-foreground)">
               <span className="font-medium">Maths:</span> {tier.maths}
             </p>
-            {tier.level > 3 && (
-              <span
-                className="self-start rounded-full bg-(--muted) px-3 py-1 text-xs
-                 font-medium text-(--muted-foreground)"
-              >
-                Coming soon
-              </span>
-            )}
           </div>
         ))}
       </div>

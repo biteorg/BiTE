@@ -28,6 +28,7 @@ import { MathsWikiPage } from "../components/pages/mathswallets/MathsWikiPage";
 import { MathsWalletPlayPage } from "../components/pages/mathswallets/MathsWalletPlayPage";
 import { HubWalletPage } from "../components/pages/mathswallets/HubWalletPage";
 import { SeedWalletPage } from "../components/pages/mathswallets/SeedWalletPage";
+import { HashWalletPage, LatticeWalletPage } from "../components/pages/mathswallets/PQWalletPage";
 
 export const UserRoutes: React.FC = () => {
   const isChessPuzzleEnabled = useFeatureFlagEnabled("chesspuzzle");
@@ -91,6 +92,20 @@ export const UserRoutes: React.FC = () => {
         path: "/u/maths-wallets/seed",
         showInSidebar: false,
         element: <SeedWalletPage />,
+      },
+      {
+        title: "Lattice Wallet",
+        icon: <Wallet className="h-5 w-5" />,
+        path: "/u/maths-wallets/lattice",
+        showInSidebar: false,
+        element: <LatticeWalletPage />,
+      },
+      {
+        title: "Hash Wallet",
+        icon: <Wallet className="h-5 w-5" />,
+        path: "/u/maths-wallets/hash",
+        showInSidebar: false,
+        element: <HashWalletPage />,
       },
       {
         title: "Rewards",

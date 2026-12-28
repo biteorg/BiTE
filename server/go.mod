@@ -8,6 +8,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.17.71
 	github.com/btcsuite/btcd/btcec/v2 v2.4.0
 	github.com/chromedp/cdproto v0.0.0-20250724212937-08a3db8b4327
+	github.com/cloudflare/circl v1.6.3
 	github.com/posthog/posthog-go v1.10.0
 	github.com/resend/resend-go/v3 v3.1.0
 	google.golang.org/genai v1.52.1

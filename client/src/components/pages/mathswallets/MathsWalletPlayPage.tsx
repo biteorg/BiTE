@@ -22,6 +22,7 @@ import { MathsMarkdown } from "../../ui/mathswallets/MathsMarkdown";
 import { NetworkChip, WalletStatusChip } from "../../ui/mathswallets/MathsWalletList";
 import { PageNotFound } from "../common/PageNotFound";
 import { BalanceCard, HistoryCard, ReceiveCard, SendCard } from "../../ui/mathswallets/LedgerWalletParts";
+import { headerCall } from "../../../utils/ledgerWallet";
 
 const COMMON_FACTS = `
 - This wallet is **deliberately weak**. That is the lesson.
@@ -357,10 +358,14 @@ export const MathsWalletPlayPage: React.FC = () => {
                 note={<>Holds up to {mine.capSats} sats. Send them on to your own Blink wallet to keep them safe.</>}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <ReceiveCard kind={mine.ledgerKind} capSats={mine.capSats} sign={() => undefined} onPaid={refresh} />
-                <SendCard
+                <ReceiveCard
                   kind={mine.ledgerKind}
-                  sign={() => undefined}
+                  capSats={mine.capSats}
+                  call={headerCall(mine.ledgerKind, () => undefined)}
+                  onPaid={refresh}
+                />
+                <SendCard
+                  call={headerCall(mine.ledgerKind, () => undefined)}
                   canSign
                   cantSignNote=""
                   buttonLabel="Unlock with the key and send"

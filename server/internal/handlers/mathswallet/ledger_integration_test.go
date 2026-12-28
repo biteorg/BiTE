@@ -170,7 +170,7 @@ func TestLedgerReceiveAndSend(t *testing.T) {
 	fake := &fakeLedgerBlink{invoiceStatus: "PENDING", payStatus: "SUCCESS", balance: 1_000_000}
 	app := ledgerApp(t, user, fake)
 
-	if code, _ := call(t, app, "GET", "/ledger/lattice", ""); code != 404 {
+	if code, _ := call(t, app, "GET", "/ledger/falcon", ""); code != 404 {
 		t.Fatalf("unknown kind should be 404, got %d", code)
 	}
 	if code, _ := call(t, app, "POST", "/ledger/hub/receive", `{"amountSats":1001}`); code != 400 {

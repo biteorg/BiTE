@@ -104,6 +104,7 @@ func main() {
 	mathsWalletGroup.Get("/my/:slug", middlewares.Auth, mathswallet.GetMyPuzzleWallet)
 	mathsWalletGroup.Post("/my/:slug/crack", middlewares.Auth, mathswallet.CrackMyPuzzleWallet)
 	mathsWalletGroup.Get("/ledger/:kind", middlewares.Auth, mathswallet.GetLedgerAccount)
+	mathsWalletGroup.Post("/ledger/:kind/pq", middlewares.Auth, mathswallet.LedgerPQ)
 	mathsWalletGroup.Post("/ledger/:kind/receive", middlewares.Auth, mathswallet.CreateLedgerInvoice)
 	mathsWalletGroup.Get("/ledger/:kind/invoices/:id", middlewares.Auth, mathswallet.GetLedgerInvoice)
 	mathsWalletGroup.Post("/ledger/:kind/send", middlewares.Auth, mathswallet.SendLedgerToBlink)

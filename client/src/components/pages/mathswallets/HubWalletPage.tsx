@@ -15,7 +15,7 @@ import {
   ReceiveCard,
   SendCard,
 } from "../../ui/mathswallets/LedgerWalletParts";
-import { buttonClass, short, type TSigner } from "../../../utils/ledgerWallet";
+import { buttonClass, headerCall, short, type TSigner } from "../../../utils/ledgerWallet";
 
 const KIND = "hub";
 
@@ -57,6 +57,7 @@ export const HubWalletPage: React.FC = () => {
         : undefined,
     [userID, view],
   );
+  const call = React.useMemo(() => headerCall(KIND, sign), [sign]);
 
   if (flagEnabled === undefined) return null;
   if (!flagEnabled) return <PageNotFound />;
@@ -103,10 +104,9 @@ export const HubWalletPage: React.FC = () => {
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <ReceiveCard kind={KIND} capSats={view.capSats} sign={sign} onPaid={refresh} />
+            <ReceiveCard kind={KIND} capSats={view.capSats} call={call} onPaid={refresh} />
             <SendCard
-              kind={KIND}
-              sign={sign}
+              call={call}
               canSign={canSign}
               cantSignNote="Link this browser below before you can send."
               buttonLabel="Sign with this browser's key and send"

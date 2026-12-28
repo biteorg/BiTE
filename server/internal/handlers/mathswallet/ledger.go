@@ -31,7 +31,7 @@ type ledgerBlink interface {
 var newLedgerBlink = func() ledgerBlink { return pkg.NewBlinkClient() }
 
 // ledgerKinds are the wallets that hold a Lightning balance.
-var ledgerKinds = map[string]bool{"HUB": true, "SEED": true}
+var ledgerKinds = map[string]bool{"HUB": true, "SEED": true, "LATTICE": true, "HASH": true}
 
 // signedKinds are wallets whose sends must be signed by a registered device key.
 var signedKinds = map[string]bool{"HUB": true}
@@ -127,7 +127,14 @@ func ledgerAccount(c *fiber.Ctx, action string) (models.MathsLedgerAccount, erro
 		return models.MathsLedgerAccount{}, fiber.NewError(fiber.StatusNotFound, "No such wallet.")
 	}
 	owner := userID
-	if keyKinds[kind] {
+	if pqKinds[kind] {
+		// Only reachable through LedgerPQ, which checked the signature.
+		pq, _ := c.Locals("pqOwner").(string)
+		if pq == "" {
+			return models.MathsLedgerAccount{}, fiber.NewError(fiber.StatusUnauthorized, "Open the wallet with its words first.")
+		}
+		owner = pq
+	} else if keyKinds[kind] {
 		key, err := checkKeySignature(c, action)
 		if err != nil {
 			return models.MathsLedgerAccount{}, err
@@ -290,7 +297,11 @@ var GetLedgerInvoice = func(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	inv, err := models.FindLedgerInvoice(acc.ID, c.Params("id"))
+	invoiceID := c.Params("id")
+	if invoiceID == "" {
+		invoiceID, _ = c.Locals("invoiceID").(string)
+	}
+	inv, err := models.FindLedgerInvoice(acc.ID, invoiceID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}

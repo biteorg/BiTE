@@ -139,8 +139,11 @@ export const SendCard: React.FC<{
   cantSignNote: string;
   buttonLabel: string;
   onDone: () => void;
-}> = ({ kind, sign, canSign, cantSignNote, buttonLabel, onDone }) => {
+  /** Puzzle wallets: the key (puzzle answer) is typed for every send. */
+  keyLabel?: string;
+}> = ({ kind, sign, canSign, cantSignNote, buttonLabel, onDone, keyLabel }) => {
   const [mode, setMode] = React.useState<SendMode>("send");
+  const [key, setKey] = React.useState("");
   const [to, setTo] = React.useState("");
   const [amount, setAmount] = React.useState("");
   const [message, setMessage] = React.useState("");
@@ -148,10 +151,11 @@ export const SendCard: React.FC<{
   const send = useMutation({
     mutationFn: async () => {
       const amountSats = Number(amount);
+      const withKey = keyLabel ? { answer: key } : {};
       const body =
         mode === "send"
-          ? JSON.stringify({ address: to.trim(), amountSats })
-          : JSON.stringify({ toAccountID: to.trim(), amountSats });
+          ? JSON.stringify({ address: to.trim(), amountSats, ...withKey })
+          : JSON.stringify({ toAccountID: to.trim(), amountSats, ...withKey });
       return mathsWalletAPI.ledgerRequest(kind, "POST", `/${mode}`, body, sign(mode, body));
     },
     onSuccess: (res) => {
@@ -204,7 +208,22 @@ export const SendCard: React.FC<{
           onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
           placeholder="Amount in sats"
         />
-        <button type="submit" className={buttonClass} disabled={!canSign || !to || !amount || send.isPending}>
+        {keyLabel && (
+          <input
+            className={inputClass + " font-mono"}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder={keyLabel}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        )}
+        <button
+          type="submit"
+          className={buttonClass}
+          disabled={!canSign || !to || !amount || (!!keyLabel && !key.trim()) || send.isPending}
+        >
           <KeyRound className="h-4 w-4" /> {send.isPending ? "Signing and sending…" : buttonLabel}
         </button>
         {!canSign && <p className="text-sm text-(--muted-foreground)">{cantSignNote}</p>}
@@ -221,6 +240,7 @@ const ENTRY_LABEL: Record<TLedgerEntry["kind"], string> = {
   TRANSFER_IN: "From a Maths Wallet",
   TRANSFER_OUT: "To a Maths Wallet",
   REVERSAL: "Returned (payment failed)",
+  GIFT: "First-crack gift",
 };
 
 export const HistoryCard: React.FC<{ entries: TLedgerEntry[] }> = ({ entries }) => (

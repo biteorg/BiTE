@@ -27,3 +27,11 @@ const MATHS_WALLET_DEFAULT_NEW_DEVICE_HOURS = 24
 // MATHS_WALLET_SIGNATURE_WINDOW_SECONDS is how far a signed request's time may
 // be from the server's clock.
 const MATHS_WALLET_SIGNATURE_WINDOW_SECONDS = 300
+
+// MATHS_WALLET_PUZZLE_CAP_SATS is the most a Level 1-2 puzzle wallet can hold.
+const MATHS_WALLET_PUZZLE_CAP_SATS = 500
+
+// MATHS_WALLET_FIRST_CRACK_GIFT_SATS goes to each of the first
+// MATHS_WALLET_FIRST_CRACK_GIFTS users to crack their copy of a wallet type.
+const MATHS_WALLET_FIRST_CRACK_GIFT_SATS = 100
+const MATHS_WALLET_FIRST_CRACK_GIFTS = 10

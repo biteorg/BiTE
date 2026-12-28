@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Zap, Link2, LockOpen, Lock, Pause } from "lucide-react";
+import { Zap, Link2, Lock, Pause } from "lucide-react";
 import { mathsWalletAPI } from "../../../api/mathsWallet";
 import {
   MATHS_LEVEL_NAMES,
@@ -9,14 +9,15 @@ import {
 } from "../../../types/mathsWallet";
 
 export const WalletStatusChip: React.FC<{ wallet: TMathsWallet }> = ({ wallet }) => {
-  const map = {
-    ACTIVE: { text: "Open to crack", icon: <Lock className="h-3 w-3" />, cls: "bg-(--primary)/10 text-(--primary)" },
-    CRACKED: { text: "Cracked", icon: <LockOpen className="h-3 w-3" />, cls: "bg-(--muted) text-(--muted-foreground)" },
-    PAUSED: { text: "Closed for now", icon: <Pause className="h-3 w-3" />, cls: "bg-(--muted) text-(--muted-foreground)" },
-  }[wallet.status];
+  // Every player has their own copy, so a wallet type is just open or closed.
+  const open = wallet.status !== "PAUSED";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${map.cls}`}>
-      {map.icon} {wallet.crackedByMe ? "Cracked by you!" : map.text}
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+        open ? "bg-(--primary)/10 text-(--primary)" : "bg-(--muted) text-(--muted-foreground)"
+      }`}
+    >
+      {open ? <Lock className="h-3 w-3" /> : <Pause className="h-3 w-3" />} {open ? "Open" : "Closed for now"}
     </span>
   );
 };
@@ -56,13 +57,10 @@ export const MathsWalletList: React.FC = () => {
             Level {w.level} · {MATHS_LEVEL_NAMES[w.level]}
           </p>
           <h3 className="text-lg font-semibold text-(--card-foreground)">{w.title}</h3>
-          <p className="font-mono text-sm text-(--muted-foreground) truncate">{w.clue}</p>
+          <p className="text-sm text-(--muted-foreground)">Your own copy, with its own puzzle. Holds up to 500 sats.</p>
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <WalletStatusChip wallet={w} />
             <NetworkChip network={w.network} />
-            {w.status === "ACTIVE" && (
-              <span className="text-sm font-semibold text-(--primary)">{w.balanceSats} sats</span>
-            )}
           </div>
         </Link>
       ))}

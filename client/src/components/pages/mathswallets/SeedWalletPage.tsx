@@ -146,14 +146,13 @@ export const SeedWalletPage: React.FC = () => {
         <p className="text-(--muted-foreground) max-w-2xl">
           Built like Phoenix: 12 words (BIP-39) grow a 512-bit seed, and the seed grows this wallet&apos;s key (BIP-32).
           The words never leave this device; BitcoinHighSchool.com sees only the public key and signatures.{" "}
-          <a
-            href="https://en.wikipedia.org/wiki/Cryptocurrency_wallet#Deterministic_wallet"
-            target="_blank"
-            rel="noreferrer"
-            className="text-(--primary) hover:underline"
-          >
+          <Link to="/u/maths-wallets/wiki/seed-words-bip39" className="text-(--primary) hover:underline">
             Learn the maths
-          </a>
+          </Link>{" "}
+          ·{" "}
+          <Link to="/u/maths-wallets/wiki/wallet-info-seed" className="text-(--primary) hover:underline">
+            About this wallet
+          </Link>
         </p>
       </div>
 

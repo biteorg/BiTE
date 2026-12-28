@@ -87,6 +87,14 @@ func requireSignature(c *fiber.Ctx, acc models.MathsLedgerAccount, action string
 
 func ledgerEnabled() bool { return os.Getenv("MATHS_WALLETS_LEDGER") == "on" }
 
+// ledgerCapFor is the most an account may hold: puzzle wallets hold less.
+func ledgerCapFor(acc models.MathsLedgerAccount) int64 {
+	if strings.HasPrefix(acc.Kind, "PUZZLE:") {
+		return constants.MATHS_WALLET_PUZZLE_CAP_SATS
+	}
+	return ledgerCapSats()
+}
+
 func ledgerCapSats() int64 {
 	if v, err := strconv.ParseInt(os.Getenv("MATHS_WALLET_LEDGER_CAP_SATS"), 10, 64); err == nil && v > 0 {
 		return v
@@ -102,6 +110,17 @@ func ledgerAccount(c *fiber.Ctx, action string) (models.MathsLedgerAccount, erro
 	userID, _ := c.Locals("userID").(string)
 	if userID == "" {
 		return models.MathsLedgerAccount{}, fiber.NewError(fiber.StatusUnauthorized, "Please sign in.")
+	}
+	if slug, ok := strings.CutPrefix(strings.ToLower(c.Params("kind")), puzzleKindPrefix); ok {
+		w, err := puzzleWalletType(slug)
+		if err != nil {
+			return models.MathsLedgerAccount{}, err
+		}
+		acc, err := models.GetOrCreateLedgerAccount(userID, models.PuzzleLedgerKind(w.ID))
+		if err != nil {
+			return acc, fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		}
+		return acc, nil
 	}
 	kind := strings.ToUpper(c.Params("kind"))
 	if !ledgerKinds[kind] {
@@ -189,7 +208,7 @@ func accountView(acc models.MathsLedgerAccount) (fiber.Map, error) {
 	if devices == nil {
 		devices = []models.MathsWalletDevice{}
 	}
-	return fiber.Map{"account": acc, "capSats": ledgerCapSats(), "entries": entries,
+	return fiber.Map{"account": acc, "capSats": ledgerCapFor(acc), "entries": entries,
 		"needsSignature": signedKinds[acc.Kind], "devices": devices}, nil
 }
 
@@ -223,7 +242,7 @@ var CreateLedgerInvoice = func(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body!")
 	}
-	capSats := ledgerCapSats()
+	capSats := ledgerCapFor(acc)
 	if body.AmountSats < 1 || body.AmountSats > capSats {
 		return fiber.NewError(fiber.StatusBadRequest, "Choose an amount from 1 to "+strconv.FormatInt(capSats, 10)+" sats.")
 	}
@@ -331,6 +350,9 @@ var SendLedgerToBlink = func(c *fiber.Ctx) error {
 	if err := requireSignature(c, acc, "send"); err != nil {
 		return err
 	}
+	if err := requirePuzzleKey(c, acc); err != nil {
+		return err
+	}
 	address := strings.ToLower(strings.TrimSpace(body.Address))
 	if !strings.HasSuffix(address, "@blink.sv") || len(address) > 80 || strings.Count(address, "@") != 1 {
 		return fiber.NewError(fiber.StatusBadRequest, "For now you can only send to a Blink address (name@blink.sv).")
@@ -420,6 +442,9 @@ var TransferLedger = func(c *fiber.Ctx) error {
 	if err := requireSignature(c, acc, "transfer"); err != nil {
 		return err
 	}
+	if err := requirePuzzleKey(c, acc); err != nil {
+		return err
+	}
 	to, err := models.FindLedgerAccount(strings.TrimSpace(body.ToAccountID))
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
@@ -427,7 +452,7 @@ var TransferLedger = func(c *fiber.Ctx) error {
 	if to.ID == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "No Maths Wallet with that ID.")
 	}
-	if err := models.TransferLedger(acc.ID, to.ID, body.AmountSats, ledgerCapSats()); err != nil {
+	if err := models.TransferLedger(acc.ID, to.ID, body.AmountSats, ledgerCapFor(to)); err != nil {
 		return ledgerError(err)
 	}
 	acc, _ = models.FindLedgerAccount(acc.ID)

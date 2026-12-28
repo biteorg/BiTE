@@ -372,3 +372,44 @@ func (c *BlinkClient) SendIntraLedgerPayment(input types.IntraLedgerPaymentSendI
 	}
 	return &result, nil
 }
+
+// GetWalletBalance returns the balance (sats for a BTC wallet) of one of the
+// API key's own wallets.
+func (c *BlinkClient) GetWalletBalance(walletID string) (int64, error) {
+	query := `
+		query Me {
+			me {
+				defaultAccount {
+					wallets {
+						id
+						walletCurrency
+						balance
+					}
+				}
+			}
+		}
+	`
+	var result struct {
+		Me struct {
+			DefaultAccount struct {
+				Wallets []struct {
+					ID             string `json:"id"`
+					WalletCurrency string `json:"walletCurrency"`
+					Balance        int64  `json:"balance"`
+				} `json:"wallets"`
+			} `json:"defaultAccount"`
+		} `json:"me"`
+	}
+	if err := c.ExecuteGraphQL(query, map[string]interface{}{}, &result); err != nil {
+		return 0, err
+	}
+	for _, w := range result.Me.DefaultAccount.Wallets {
+		if w.ID == walletID {
+			if w.WalletCurrency != "BTC" {
+				return 0, fmt.Errorf("wallet %s is %s, not BTC", walletID, w.WalletCurrency)
+			}
+			return w.Balance, nil
+		}
+	}
+	return 0, fmt.Errorf("wallet %s not found on this Blink account", walletID)
+}

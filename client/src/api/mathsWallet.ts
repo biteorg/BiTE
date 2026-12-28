@@ -142,6 +142,11 @@ class MathsWalletAPI {
     this.send("POST", `/my/${encodeURIComponent(slug)}/crack`, { answer });
 
   adminGetStats = async () => this.send("GET", "/admin/stats");
+
+  getBounties = async () => this.send("GET", "/bounties");
+
+  claimBounty = async (kind: string, signature: string) =>
+    this.send("POST", `/bounties/${encodeURIComponent(kind.toLowerCase())}/claim`, { signature });
 }
 
 export const mathsWalletAPI = new MathsWalletAPI();

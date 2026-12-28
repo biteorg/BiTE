@@ -16,3 +16,14 @@ const MATHS_WALLET_MAX_PENDING_INVOICES = 5
 
 // MATHS_WALLET_INVOICE_MINUTES is how long a deposit invoice stays payable.
 const MATHS_WALLET_INVOICE_MINUTES = 15
+
+// MATHS_WALLET_MAX_DEVICES limits phones/browsers per Hub wallet.
+const MATHS_WALLET_MAX_DEVICES = 5
+
+// MATHS_WALLET_DEFAULT_NEW_DEVICE_HOURS is how long a second or later device
+// waits before it can send, unless MATHS_WALLET_NEW_DEVICE_HOURS is set.
+const MATHS_WALLET_DEFAULT_NEW_DEVICE_HOURS = 24
+
+// MATHS_WALLET_SIGNATURE_WINDOW_SECONDS is how far a signed request's time may
+// be from the server's clock.
+const MATHS_WALLET_SIGNATURE_WINDOW_SECONDS = 300

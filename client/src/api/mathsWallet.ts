@@ -93,6 +93,31 @@ class MathsWalletAPI {
     this.send("PATCH", `/admin/wallets/${encodeURIComponent(slug)}/status`, {
       status,
     });
+
+  // ---- Lightning Maths Wallets ----
+  getLedger = async (kind: string) => this.send("GET", `/ledger/${kind}`);
+
+  createLedgerInvoice = async (kind: string, amountSats: number) =>
+    this.send("POST", `/ledger/${kind}/receive`, { amountSats });
+
+  getLedgerInvoice = async (kind: string, id: string) =>
+    this.send("GET", `/ledger/${kind}/invoices/${encodeURIComponent(id)}`);
+
+  linkDevice = async (kind: string, publicKey: string, label: string) =>
+    this.send("POST", `/ledger/${kind}/devices`, { publicKey, label });
+
+  removeDevice = async (kind: string, id: string) =>
+    this.send("DELETE", `/ledger/${kind}/devices/${encodeURIComponent(id)}`);
+
+  /** POSTs a body exactly as signed; signHeaders approves this body only. */
+  sendSigned = async (kind: string, action: "send" | "transfer", body: string, signHeaders: Record<string, string>) => {
+    const response = await fetch(`${SERVER_URL}/mathswallet/ledger/${kind}/${action}`, {
+      method: "POST",
+      body,
+      headers: { "Content-type": "application/json", ...signHeaders },
+    });
+    return jsonOrThrow(response);
+  };
 }
 
 export const mathsWalletAPI = new MathsWalletAPI();

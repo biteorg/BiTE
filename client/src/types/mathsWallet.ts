@@ -261,3 +261,47 @@ export const rsaPuzzle = (p: number, q: number, e: number, m: number): { clue?: 
   const c = modPow(BigInt(m), E, n);
   return { clue: `n = ${n}, e = ${E}, c = ${c}. Find the message m.` };
 };
+
+// ---- Lightning Maths Wallets (balances on BHS, moved by Blink) ----
+
+export type TLedgerAccount = {
+  id: string;
+  kind: string;
+  balanceSats: number;
+  status: "ACTIVE" | "FROZEN";
+};
+
+export type TLedgerEntry = {
+  id: string;
+  kind: "RECEIVE" | "SEND" | "TRANSFER_IN" | "TRANSFER_OUT" | "REVERSAL";
+  amountSats: number;
+  status: "PENDING" | "SETTLED" | "FAILED";
+  counterparty: string;
+  info: string;
+  createdAt: string;
+};
+
+export type TLedgerDevice = {
+  id: string;
+  publicKey: string;
+  label: string;
+  canSendAt: string;
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+
+export type TLedgerView = {
+  account: TLedgerAccount;
+  capSats: number;
+  entries: TLedgerEntry[];
+  needsSignature: boolean;
+  devices: TLedgerDevice[];
+};
+
+export type TLedgerInvoice = {
+  id: string;
+  amountSats: number;
+  paymentRequest: string;
+  status: "PENDING" | "PAID" | "EXPIRED";
+  expiresAt: string;
+};

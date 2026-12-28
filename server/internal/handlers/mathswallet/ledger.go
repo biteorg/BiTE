@@ -11,6 +11,7 @@ import (
 	"github.com/Tibz-Dankan/BiTE/internal/constants"
 	"github.com/Tibz-Dankan/BiTE/internal/models"
 	"github.com/Tibz-Dankan/BiTE/internal/pkg"
+	"github.com/Tibz-Dankan/BiTE/internal/pkg/hubsig"
 	"github.com/Tibz-Dankan/BiTE/internal/types"
 	"github.com/gofiber/fiber/v2"
 )
@@ -31,6 +32,58 @@ var newLedgerBlink = func() ledgerBlink { return pkg.NewBlinkClient() }
 
 // ledgerKinds are the wallets that hold a Lightning balance.
 var ledgerKinds = map[string]bool{"HUB": true}
+
+// signedKinds are wallets whose sends must be signed by a registered device key.
+var signedKinds = map[string]bool{"HUB": true}
+
+func newDeviceDelay() time.Duration {
+	if v, err := strconv.ParseInt(os.Getenv("MATHS_WALLET_NEW_DEVICE_HOURS"), 10, 64); err == nil && v >= 0 {
+		return time.Duration(v) * time.Hour
+	}
+	return constants.MATHS_WALLET_DEFAULT_NEW_DEVICE_HOURS * time.Hour
+}
+
+// requireSignature checks the X-MW-Key / X-MW-Time / X-MW-Sig headers: a live
+// device of this wallet signed exactly this action and body, recently, once.
+func requireSignature(c *fiber.Ctx, acc models.MathsLedgerAccount, action string) error {
+	if !signedKinds[acc.Kind] {
+		return nil
+	}
+	key, err := hubsig.NormaliseKey(c.Get("X-MW-Key"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusUnauthorized, "This needs to be approved by your wallet's key.")
+	}
+	dev, err := models.FindActiveDevice(acc.ID, key)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	if dev.ID == "" {
+		return fiber.NewError(fiber.StatusUnauthorized, "This phone isn't linked to your wallet. Set it up again.")
+	}
+	now := timeNow()
+	if now.Before(dev.CanSendAt) {
+		return fiber.NewError(fiber.StatusForbidden, "This phone was added recently. It can send from "+dev.CanSendAt.UTC().Format("2 Jan 15:04 UTC")+".")
+	}
+	ts, err := strconv.ParseInt(c.Get("X-MW-Time"), 10, 64)
+	if err != nil {
+		return fiber.NewError(fiber.StatusUnauthorized, "Missing signature time.")
+	}
+	if d := now.Unix() - ts; d > constants.MATHS_WALLET_SIGNATURE_WINDOW_SECONDS || d < -constants.MATHS_WALLET_SIGNATURE_WINDOW_SECONDS {
+		return fiber.NewError(fiber.StatusUnauthorized, "Your phone's clock is too far off. Check its date and time.")
+	}
+	sig := strings.ToLower(strings.TrimSpace(c.Get("X-MW-Sig")))
+	if err := hubsig.Verify(key, sig, hubsig.Message(action, acc.ID, ts, c.Body())); err != nil {
+		return fiber.NewError(fiber.StatusUnauthorized, "The signature doesn't match. Nothing was sent.")
+	}
+	fresh, err := models.UseSignature(sig, dev.ID, now)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	if !fresh {
+		return fiber.NewError(fiber.StatusUnauthorized, "That approval was already used. Nothing was sent.")
+	}
+	return nil
+}
 
 func ledgerEnabled() bool { return os.Getenv("MATHS_WALLETS_LEDGER") == "on" }
 
@@ -80,7 +133,15 @@ func accountView(acc models.MathsLedgerAccount) (fiber.Map, error) {
 	if entries == nil {
 		entries = []models.MathsLedgerEntry{}
 	}
-	return fiber.Map{"account": acc, "capSats": ledgerCapSats(), "entries": entries}, nil
+	devices, err := models.ActiveDevices(acc.ID)
+	if err != nil {
+		return nil, err
+	}
+	if devices == nil {
+		devices = []models.MathsWalletDevice{}
+	}
+	return fiber.Map{"account": acc, "capSats": ledgerCapSats(), "entries": entries,
+		"needsSignature": signedKinds[acc.Kind], "devices": devices}, nil
 }
 
 // GetLedgerAccount shows the caller's balance and recent movements.
@@ -218,6 +279,9 @@ var SendLedgerToBlink = func(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body!")
 	}
+	if err := requireSignature(c, acc, "send"); err != nil {
+		return err
+	}
 	address := strings.ToLower(strings.TrimSpace(body.Address))
 	if !strings.HasSuffix(address, "@blink.sv") || len(address) > 80 || strings.Count(address, "@") != 1 {
 		return fiber.NewError(fiber.StatusBadRequest, "For now you can only send to a Blink address (name@blink.sv).")
@@ -304,6 +368,9 @@ var TransferLedger = func(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body!")
 	}
+	if err := requireSignature(c, acc, "transfer"); err != nil {
+		return err
+	}
 	to, err := models.FindLedgerAccount(strings.TrimSpace(body.ToAccountID))
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
@@ -346,4 +413,56 @@ var AdminLedgerSummary = func(c *fiber.Ctx) error {
 		"covered":          err == nil && blinkBalance >= totals.MustCoverSats(),
 		"pendingSends":     pending,
 	}})
+}
+
+// RegisterLedgerDevice links this phone's public key to the caller's wallet.
+// POST /api/v1/mathswallet/ledger/:kind/devices  {publicKey, label}
+var RegisterLedgerDevice = func(c *fiber.Ctx) error {
+	acc, err := ledgerAccount(c)
+	if err != nil {
+		return err
+	}
+	if !signedKinds[acc.Kind] {
+		return fiber.NewError(fiber.StatusBadRequest, "This wallet doesn't use phone keys.")
+	}
+	var body struct {
+		PublicKey string `json:"publicKey"`
+		Label     string `json:"label"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body!")
+	}
+	key, err := hubsig.NormaliseKey(body.PublicKey)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "That isn't a valid public key.")
+	}
+	label := strings.TrimSpace(body.Label)
+	if len(label) > 60 {
+		label = label[:60]
+	}
+	dev, err := models.RegisterDevice(acc.ID, key, label, constants.MATHS_WALLET_MAX_DEVICES, newDeviceDelay(), timeNow())
+	switch {
+	case errors.Is(err, models.ErrDeviceLimit), errors.Is(err, models.ErrDeviceTaken):
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	case err != nil:
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"status": "success", "data": dev})
+}
+
+// RevokeLedgerDevice unlinks a phone (for a lost or replaced phone).
+// DELETE /api/v1/mathswallet/ledger/:kind/devices/:id
+var RevokeLedgerDevice = func(c *fiber.Ctx) error {
+	acc, err := ledgerAccount(c)
+	if err != nil {
+		return err
+	}
+	ok, err := models.RevokeDevice(acc.ID, c.Params("id"), timeNow())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	if !ok {
+		return fiber.NewError(fiber.StatusNotFound, "Phone not found.")
+	}
+	return c.JSON(fiber.Map{"status": "success"})
 }

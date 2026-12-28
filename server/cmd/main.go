@@ -106,6 +106,8 @@ func main() {
 	mathsWalletGroup.Get("/ledger/:kind/invoices/:id", middlewares.Auth, mathswallet.GetLedgerInvoice)
 	mathsWalletGroup.Post("/ledger/:kind/send", middlewares.Auth, mathswallet.SendLedgerToBlink)
 	mathsWalletGroup.Post("/ledger/:kind/transfer", middlewares.Auth, mathswallet.TransferLedger)
+	mathsWalletGroup.Post("/ledger/:kind/devices", middlewares.Auth, mathswallet.RegisterLedgerDevice)
+	mathsWalletGroup.Delete("/ledger/:kind/devices/:id", middlewares.Auth, mathswallet.RevokeLedgerDevice)
 
 	// Quiz Category
 	quizCategoryGroup := app.Group("/api/v1/quizcategory", func(c *fiber.Ctx) error {

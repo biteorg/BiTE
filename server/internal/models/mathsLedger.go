@@ -495,7 +495,7 @@ func UseSignature(sig, deviceID string, now time.Time) (bool, error) {
 	if res.Error != nil {
 		return false, res.Error
 	}
-	if res.RowsAffected == 1 {
+	if res.RowsAffected == 1 && deviceID != "" {
 		db.Model(&MathsWalletDevice{}).Where("id = ?", deviceID).Update("lastUsedAt", now)
 	}
 	return res.RowsAffected == 1, nil

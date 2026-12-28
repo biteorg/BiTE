@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useFeatureFlagEnabled } from "@posthog/react";
-import { Lock, LockOpen, ShieldCheck, Atom, Zap, Link2 } from "lucide-react";
+import { Lock, LockOpen, ShieldCheck, Atom, Zap, Link2, Sprout } from "lucide-react";
 import { PageNotFound } from "../common/PageNotFound";
 import { MathsWikiList } from "../../ui/mathswallets/MathsWikiList";
 import { MathsWalletList } from "../../ui/mathswallets/MathsWalletList";
@@ -87,6 +87,24 @@ export const MathsWalletsPage: React.FC = () => {
             <span className="text-sm text-(--muted-foreground)">
               Receive from Blink, send to Blink or another Maths Wallet. Each payment is signed by a key on your
               device.
+            </span>
+          </div>
+        </Link>
+        <Link
+          to="/u/maths-wallets/seed"
+          className="rounded-(--radius) border border-(--border) bg-(--card) p-5 flex items-center gap-4
+           hover:border-(--primary) transition-colors"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-(--primary)/10 text-(--primary)">
+            <Sprout className="h-6 w-6" />
+          </span>
+          <div className="flex flex-col">
+            <span className="text-xs uppercase tracking-wide text-(--muted-foreground)">
+              Level 3 · Current Standard · Testing
+            </span>
+            <span className="text-lg font-semibold text-(--card-foreground)">Seed wallet</span>
+            <span className="text-sm text-(--muted-foreground)">
+              12 words are the wallet. Open it on any device with the same words, like Phoenix.
             </span>
           </div>
         </Link>

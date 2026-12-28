@@ -31,7 +31,7 @@ type ledgerBlink interface {
 var newLedgerBlink = func() ledgerBlink { return pkg.NewBlinkClient() }
 
 // ledgerKinds are the wallets that hold a Lightning balance.
-var ledgerKinds = map[string]bool{"HUB": true}
+var ledgerKinds = map[string]bool{"HUB": true, "SEED": true}
 
 // signedKinds are wallets whose sends must be signed by a registered device key.
 var signedKinds = map[string]bool{"HUB": true}
@@ -95,7 +95,7 @@ func ledgerCapSats() int64 {
 }
 
 // ledgerAccount checks the switch and the kind, and returns the caller's account.
-func ledgerAccount(c *fiber.Ctx) (models.MathsLedgerAccount, error) {
+func ledgerAccount(c *fiber.Ctx, action string) (models.MathsLedgerAccount, error) {
 	if !ledgerEnabled() {
 		return models.MathsLedgerAccount{}, fiber.NewError(fiber.StatusNotFound, "Lightning Maths Wallets aren't open yet.")
 	}
@@ -107,11 +107,60 @@ func ledgerAccount(c *fiber.Ctx) (models.MathsLedgerAccount, error) {
 	if !ledgerKinds[kind] {
 		return models.MathsLedgerAccount{}, fiber.NewError(fiber.StatusNotFound, "No such wallet.")
 	}
-	acc, err := models.GetOrCreateLedgerAccount(userID, kind)
+	owner := userID
+	if keyKinds[kind] {
+		key, err := checkKeySignature(c, action)
+		if err != nil {
+			return models.MathsLedgerAccount{}, err
+		}
+		owner = seedOwner(key)
+	}
+	acc, err := models.GetOrCreateLedgerAccount(owner, kind)
 	if err != nil {
 		return acc, fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
 	return acc, nil
+}
+
+// keyKinds are wallets owned by a key, not by a BHS account: whoever has the
+// seed words (and is signed in to BHS) opens the same balance.
+var keyKinds = map[string]bool{"SEED": true}
+
+// moneyActions can be approved only once; reads may repeat (e.g. polling).
+var moneyActions = map[string]bool{"send": true, "transfer": true}
+
+func seedOwner(publicKey string) string { return "key:" + publicKey }
+
+// checkKeySignature verifies a seed wallet's request: signed by the key the
+// words make, for this action and body, recently. The message's account part
+// is the public key itself, since the key IS the wallet.
+func checkKeySignature(c *fiber.Ctx, action string) (string, error) {
+	key, err := hubsig.NormaliseKey(c.Get("X-MW-Key"))
+	if err != nil {
+		return "", fiber.NewError(fiber.StatusUnauthorized, "Open the wallet with its words first.")
+	}
+	now := timeNow()
+	ts, err := strconv.ParseInt(c.Get("X-MW-Time"), 10, 64)
+	if err != nil {
+		return "", fiber.NewError(fiber.StatusUnauthorized, "Missing signature time.")
+	}
+	if d := now.Unix() - ts; d > constants.MATHS_WALLET_SIGNATURE_WINDOW_SECONDS || d < -constants.MATHS_WALLET_SIGNATURE_WINDOW_SECONDS {
+		return "", fiber.NewError(fiber.StatusUnauthorized, "Your device's clock is too far off. Check its date and time.")
+	}
+	sig := strings.ToLower(strings.TrimSpace(c.Get("X-MW-Sig")))
+	if err := hubsig.Verify(key, sig, hubsig.Message(action, key, ts, c.Body())); err != nil {
+		return "", fiber.NewError(fiber.StatusUnauthorized, "The signature doesn't match. Nothing was done.")
+	}
+	if moneyActions[action] {
+		fresh, err := models.UseSignature(sig, "", now)
+		if err != nil {
+			return "", fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		}
+		if !fresh {
+			return "", fiber.NewError(fiber.StatusUnauthorized, "That approval was already used. Nothing was sent.")
+		}
+	}
+	return key, nil
 }
 
 func ledgerError(err error) error {
@@ -147,7 +196,7 @@ func accountView(acc models.MathsLedgerAccount) (fiber.Map, error) {
 // GetLedgerAccount shows the caller's balance and recent movements.
 // GET /api/v1/mathswallet/ledger/:kind
 var GetLedgerAccount = func(c *fiber.Ctx) error {
-	acc, err := ledgerAccount(c)
+	acc, err := ledgerAccount(c, "view")
 	if err != nil {
 		return err
 	}
@@ -161,7 +210,7 @@ var GetLedgerAccount = func(c *fiber.Ctx) error {
 // CreateLedgerInvoice makes a Lightning invoice that deposits into the wallet.
 // POST /api/v1/mathswallet/ledger/:kind/receive  {amountSats}
 var CreateLedgerInvoice = func(c *fiber.Ctx) error {
-	acc, err := ledgerAccount(c)
+	acc, err := ledgerAccount(c, "receive")
 	if err != nil {
 		return err
 	}
@@ -218,7 +267,7 @@ var CreateLedgerInvoice = func(c *fiber.Ctx) error {
 // GetLedgerInvoice asks Blink whether a deposit was paid, and credits it once.
 // GET /api/v1/mathswallet/ledger/:kind/invoices/:id
 var GetLedgerInvoice = func(c *fiber.Ctx) error {
-	acc, err := ledgerAccount(c)
+	acc, err := ledgerAccount(c, "invoice")
 	if err != nil {
 		return err
 	}
@@ -268,7 +317,7 @@ func coverage(blink ledgerBlink) (models.LedgerTotals, int64, error) {
 // SendLedgerToBlink pays sats from the wallet to a Blink Lightning address.
 // POST /api/v1/mathswallet/ledger/:kind/send  {address, amountSats}
 var SendLedgerToBlink = func(c *fiber.Ctx) error {
-	acc, err := ledgerAccount(c)
+	acc, err := ledgerAccount(c, "send")
 	if err != nil {
 		return err
 	}
@@ -357,7 +406,7 @@ var SendLedgerToBlink = func(c *fiber.Ctx) error {
 // TransferLedger sends sats to another Maths Wallet on BHS (instant, free).
 // POST /api/v1/mathswallet/ledger/:kind/transfer  {toAccountID, amountSats}
 var TransferLedger = func(c *fiber.Ctx) error {
-	acc, err := ledgerAccount(c)
+	acc, err := ledgerAccount(c, "transfer")
 	if err != nil {
 		return err
 	}
@@ -375,8 +424,8 @@ var TransferLedger = func(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
-	if to.ID == "" || to.Kind != acc.Kind {
-		return fiber.NewError(fiber.StatusBadRequest, "No "+acc.Kind+" Maths Wallet with that ID.")
+	if to.ID == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "No Maths Wallet with that ID.")
 	}
 	if err := models.TransferLedger(acc.ID, to.ID, body.AmountSats, ledgerCapSats()); err != nil {
 		return ledgerError(err)
@@ -418,7 +467,7 @@ var AdminLedgerSummary = func(c *fiber.Ctx) error {
 // RegisterLedgerDevice links this phone's public key to the caller's wallet.
 // POST /api/v1/mathswallet/ledger/:kind/devices  {publicKey, label}
 var RegisterLedgerDevice = func(c *fiber.Ctx) error {
-	acc, err := ledgerAccount(c)
+	acc, err := ledgerAccount(c, "device")
 	if err != nil {
 		return err
 	}
@@ -453,7 +502,7 @@ var RegisterLedgerDevice = func(c *fiber.Ctx) error {
 // RevokeLedgerDevice unlinks a phone (for a lost or replaced phone).
 // DELETE /api/v1/mathswallet/ledger/:kind/devices/:id
 var RevokeLedgerDevice = func(c *fiber.Ctx) error {
-	acc, err := ledgerAccount(c)
+	acc, err := ledgerAccount(c, "device")
 	if err != nil {
 		return err
 	}

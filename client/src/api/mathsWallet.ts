@@ -118,6 +118,22 @@ class MathsWalletAPI {
     });
     return jsonOrThrow(response);
   };
+
+  /** Any ledger call, with the body sent exactly as signed. */
+  ledgerRequest = async (
+    kind: string,
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    body?: string,
+    signHeaders?: Record<string, string>,
+  ) => {
+    const response = await fetch(`${SERVER_URL}/mathswallet/ledger/${kind}${path}`, {
+      method,
+      body,
+      headers: { "Content-type": "application/json", ...(signHeaders ?? {}) },
+    });
+    return jsonOrThrow(response);
+  };
 }
 
 export const mathsWalletAPI = new MathsWalletAPI();

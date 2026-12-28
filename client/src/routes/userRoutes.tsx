@@ -27,6 +27,7 @@ import { MathsWalletsPage } from "../components/pages/mathswallets/MathsWalletsP
 import { MathsWikiPage } from "../components/pages/mathswallets/MathsWikiPage";
 import { MathsWalletPlayPage } from "../components/pages/mathswallets/MathsWalletPlayPage";
 import { HubWalletPage } from "../components/pages/mathswallets/HubWalletPage";
+import { SeedWalletPage } from "../components/pages/mathswallets/SeedWalletPage";
 
 export const UserRoutes: React.FC = () => {
   const isChessPuzzleEnabled = useFeatureFlagEnabled("chesspuzzle");
@@ -83,6 +84,13 @@ export const UserRoutes: React.FC = () => {
         path: "/u/maths-wallets/hub",
         showInSidebar: false,
         element: <HubWalletPage />,
+      },
+      {
+        title: "Seed Wallet",
+        icon: <Wallet className="h-5 w-5" />,
+        path: "/u/maths-wallets/seed",
+        showInSidebar: false,
+        element: <SeedWalletPage />,
       },
       {
         title: "Rewards",

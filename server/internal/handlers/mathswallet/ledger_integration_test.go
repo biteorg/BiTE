@@ -170,7 +170,7 @@ func TestLedgerReceiveAndSend(t *testing.T) {
 	fake := &fakeLedgerBlink{invoiceStatus: "PENDING", payStatus: "SUCCESS", balance: 1_000_000}
 	app := ledgerApp(t, user, fake)
 
-	if code, _ := call(t, app, "GET", "/ledger/seed", ""); code != 404 {
+	if code, _ := call(t, app, "GET", "/ledger/lattice", ""); code != 404 {
 		t.Fatalf("unknown kind should be 404, got %d", code)
 	}
 	if code, _ := call(t, app, "POST", "/ledger/hub/receive", `{"amountSats":1001}`); code != 400 {
@@ -324,5 +324,87 @@ func TestHubSendsNeedTheLinkedPhone(t *testing.T) {
 	other := ledgerApp(t, "u-"+uuid.New().String()[:8], fake)
 	if code, _ := call(t, other, "POST", "/ledger/hub/devices", `{"publicKey":"`+p2.pub+`"}`); code != 400 {
 		t.Fatalf("taking another wallet's key must be refused, got %d", code)
+	}
+}
+
+// seedCall signs a seed-wallet request: the key is the wallet, so the
+// message's account part is the public key.
+func seedCall(t *testing.T, app *fiber.App, p phone, method, path, action, body string, at time.Time) (int, map[string]interface{}) {
+	t.Helper()
+	return call(t, app, method, path, body, p.headers(t, action, p.pub, body, at)...)
+}
+
+func TestSeedWalletBelongsToTheWords(t *testing.T) {
+	fake := &fakeLedgerBlink{invoiceStatus: "PENDING", payStatus: "SUCCESS", balance: 1_000_000}
+	alice, bob := "u-"+uuid.New().String()[:8], "u-"+uuid.New().String()[:8]
+	appA := ledgerApp(t, alice, fake)
+	appB := ledgerApp(t, bob, fake)
+	words := newPhone(t) // the key the 12 words make
+	now := time.Now()
+
+	if code, _ := call(t, appA, "GET", "/ledger/seed", ""); code != 401 {
+		t.Fatalf("a seed wallet must not open without its key, got %d", code)
+	}
+	code, out := seedCall(t, appA, words, "GET", "/ledger/seed", "view", "", now)
+	if code != 200 {
+		t.Fatalf("open seed wallet: %d %v", code, out)
+	}
+	accID := out["data"].(map[string]interface{})["account"].(map[string]interface{})["id"].(string)
+
+	// Deposit 300 as Alice.
+	body := `{"amountSats":300}`
+	code, out = seedCall(t, appA, words, "POST", "/ledger/seed/receive", "receive", body, now)
+	if code != 201 {
+		t.Fatalf("seed receive: %d %v", code, out)
+	}
+	invID := out["data"].(map[string]interface{})["id"].(string)
+	fake.invoiceStatus = "PAID"
+	for i := 0; i < 2; i++ { // reads can repeat with the same signature
+		if code, _ := seedCall(t, appA, words, "GET", "/ledger/seed/invoices/"+invID, "invoice", "", now); code != 200 {
+			t.Fatalf("invoice poll %d: %d", i, code)
+		}
+	}
+
+	// Bob, signed in as himself, types the same words: same wallet, same sats.
+	code, out = seedCall(t, appB, words, "GET", "/ledger/seed", "view", "", now)
+	acc := out["data"].(map[string]interface{})["account"].(map[string]interface{})
+	if code != 200 || acc["id"] != accID || acc["balanceSats"].(float64) != 300 {
+		t.Fatalf("Bob should open Alice's seed wallet with the words: %d %v", code, acc)
+	}
+	send := `{"address":"bob@blink.sv","amountSats":100}`
+	h := words.headers(t, "send", words.pub, send, now)
+	if code, _ := call(t, appB, "POST", "/ledger/seed/send", send, h...); code != 200 {
+		t.Fatalf("Bob's send with the words failed: %d", code)
+	}
+	if code, _ := call(t, appB, "POST", "/ledger/seed/send", send, h...); code != 401 {
+		t.Fatalf("a replayed seed send must be refused, got %d", code)
+	}
+
+	// A different set of words is a different, empty wallet.
+	other := newPhone(t)
+	_, out = seedCall(t, appA, other, "GET", "/ledger/seed", "view", "", now)
+	if out["data"].(map[string]interface{})["account"].(map[string]interface{})["balanceSats"].(float64) != 0 {
+		t.Fatal("other words must open an empty wallet")
+	}
+	// A signature made for one wallet's key can't open another's.
+	if code, _ := call(t, appA, "GET", "/ledger/seed", "", "X-MW-Key", other.pub,
+		"X-MW-Time", h[3], "X-MW-Sig", h[5]); code != 401 {
+		t.Fatalf("mismatched key and signature must be refused, got %d", code)
+	}
+	// Seed wallets don't use linked devices.
+	if code, _ := seedCall(t, appA, words, "POST", "/ledger/seed/devices", "device", `{"publicKey":"`+words.pub+`"}`, now); code != 400 {
+		t.Fatalf("seed wallets have no devices, got %d", code)
+	}
+	if fake.pays != 1 {
+		t.Fatalf("want exactly one Blink payment, got %d", fake.pays)
+	}
+	// Transfers work between kinds: seed wallet -> Alice's Hub wallet.
+	hub, _ := models.GetOrCreateLedgerAccount(alice, "HUB")
+	tr := `{"toAccountID":"` + hub.ID + `","amountSats":50}`
+	if code, out := seedCall(t, appB, words, "POST", "/ledger/seed/transfer", "transfer", tr, now); code != 200 {
+		t.Fatalf("seed -> hub transfer: %d %v", code, out)
+	}
+	if myBalance(t, alice) != 50 {
+		t.Fatalf("Alice's Hub wallet should have 50, has %d", myBalance(t, alice))
 	}
 }

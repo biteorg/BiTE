@@ -104,6 +104,19 @@ func ledgerCapSats() int64 {
 
 // ledgerAccount checks the switch and the kind, and returns the caller's account.
 func ledgerAccount(c *fiber.Ctx, action string) (models.MathsLedgerAccount, error) {
+	acc, err := resolveLedgerAccount(c, action)
+	if err == nil && acc.ID != "" {
+		if userID, _ := c.Locals("userID").(string); userID != "" {
+			kind := acc.Kind
+			if err := models.RecordWalletOpen(userID, kind); err != nil {
+				log.Printf("Maths wallets: couldn't record open of %s: %v", kind, err)
+			}
+		}
+	}
+	return acc, err
+}
+
+func resolveLedgerAccount(c *fiber.Ctx, action string) (models.MathsLedgerAccount, error) {
 	if !ledgerEnabled() {
 		return models.MathsLedgerAccount{}, fiber.NewError(fiber.StatusNotFound, "Lightning Maths Wallets aren't open yet.")
 	}

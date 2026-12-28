@@ -388,3 +388,115 @@ func CountPendingInvoices(accountID string, now time.Time) (int64, error) {
 		Count(&n).Error
 	return n, err
 }
+
+var (
+	ErrDeviceLimit = errors.New("this wallet already has the most phones allowed; remove one first")
+	ErrDeviceTaken = errors.New("that key belongs to another wallet")
+)
+
+// MathsWalletDevice is a phone (or browser) whose key may approve sends from
+// a Hub wallet. The private key never leaves the device; only the x-only
+// public key is stored.
+type MathsWalletDevice struct {
+	ID         string     `gorm:"column:id;type:uuid;primaryKey" json:"id"`
+	AccountID  string     `gorm:"column:accountID;not null;index" json:"accountID"`
+	PublicKey  string     `gorm:"column:publicKey;not null;uniqueIndex" json:"publicKey"`
+	Label      string     `gorm:"column:label;default:''" json:"label"`
+	CanSendAt  time.Time  `gorm:"column:canSendAt;not null" json:"canSendAt"`
+	LastUsedAt *time.Time `gorm:"column:lastUsedAt" json:"lastUsedAt"`
+	RevokedAt  *time.Time `gorm:"column:revokedAt" json:"revokedAt"`
+	CreatedAt  time.Time  `gorm:"column:createdAt" json:"createdAt"`
+}
+
+// MathsWalletUsedSignature stops a signature being replayed.
+type MathsWalletUsedSignature struct {
+	Signature string    `gorm:"column:signature;primaryKey" json:"-"`
+	CreatedAt time.Time `gorm:"column:createdAt;index" json:"-"`
+}
+
+func (d *MathsWalletDevice) BeforeCreate(tx *gorm.DB) error {
+	tx.Statement.SetColumn("ID", uuid.New().String())
+	return nil
+}
+
+// ActiveDevices lists an account's devices that haven't been removed.
+func ActiveDevices(accountID string) ([]MathsWalletDevice, error) {
+	var ds []MathsWalletDevice
+	err := db.Where(`"accountID" = ? AND "revokedAt" IS NULL`, accountID).Order(`"createdAt" ASC`).Find(&ds).Error
+	return ds, err
+}
+
+// RegisterDevice adds a device key to an account. The first device can send
+// at once; later ones wait `delay`, so a stolen BHS password alone can't
+// empty the wallet straight away. Registering the same key again is a no-op.
+func RegisterDevice(accountID, publicKey, label string, maxDevices int, delay time.Duration, now time.Time) (MathsWalletDevice, error) {
+	var dev MathsWalletDevice
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if _, err := lockAccount(tx, accountID); err != nil {
+			return err
+		}
+		var existing MathsWalletDevice
+		err := tx.Where(`"publicKey" = ?`, publicKey).First(&existing).Error
+		if err == nil {
+			if existing.AccountID != accountID || existing.RevokedAt != nil {
+				return ErrDeviceTaken
+			}
+			dev = existing
+			return nil
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		var active int64
+		if err := tx.Model(&MathsWalletDevice{}).Where(`"accountID" = ? AND "revokedAt" IS NULL`, accountID).Count(&active).Error; err != nil {
+			return err
+		}
+		if int(active) >= maxDevices {
+			return ErrDeviceLimit
+		}
+		var ever int64
+		if err := tx.Model(&MathsWalletDevice{}).Where(`"accountID" = ?`, accountID).Count(&ever).Error; err != nil {
+			return err
+		}
+		canSend := now
+		if ever > 0 {
+			canSend = now.Add(delay)
+		}
+		dev = MathsWalletDevice{AccountID: accountID, PublicKey: publicKey, Label: label, CanSendAt: canSend}
+		return tx.Create(&dev).Error
+	})
+	return dev, err
+}
+
+// RevokeDevice removes a device from an account (it can never come back).
+func RevokeDevice(accountID, deviceID string, now time.Time) (bool, error) {
+	if _, err := uuid.Parse(deviceID); err != nil {
+		return false, nil
+	}
+	res := db.Model(&MathsWalletDevice{}).
+		Where(`id = ? AND "accountID" = ? AND "revokedAt" IS NULL`, deviceID, accountID).
+		Update("revokedAt", now)
+	return res.RowsAffected == 1, res.Error
+}
+
+// FindActiveDevice returns the account's live device with this key, or one with empty ID.
+func FindActiveDevice(accountID, publicKey string) (MathsWalletDevice, error) {
+	var dev MathsWalletDevice
+	err := db.Where(`"accountID" = ? AND "publicKey" = ? AND "revokedAt" IS NULL`, accountID, publicKey).First(&dev).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return MathsWalletDevice{}, nil
+	}
+	return dev, err
+}
+
+// UseSignature records a signature; false means it was already used.
+func UseSignature(sig, deviceID string, now time.Time) (bool, error) {
+	res := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&MathsWalletUsedSignature{Signature: sig, CreatedAt: now})
+	if res.Error != nil {
+		return false, res.Error
+	}
+	if res.RowsAffected == 1 {
+		db.Model(&MathsWalletDevice{}).Where("id = ?", deviceID).Update("lastUsedAt", now)
+	}
+	return res.RowsAffected == 1, nil
+}

@@ -4,12 +4,19 @@
 package mathswallet
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Tibz-Dankan/BiTE/internal/pkg/hubsig"
+	"github.com/btcsuite/btcd/btcec/v2"
+	"github.com/btcsuite/btcd/btcec/v2/schnorr"
 
 	"github.com/Tibz-Dankan/BiTE/internal/models"
 	"github.com/Tibz-Dankan/BiTE/internal/pkg"
@@ -65,13 +72,18 @@ func ledgerApp(t *testing.T, userID string, fake *fakeLedgerBlink) *fiber.App {
 	app.Get("/ledger/:kind/invoices/:id", GetLedgerInvoice)
 	app.Post("/ledger/:kind/send", SendLedgerToBlink)
 	app.Post("/ledger/:kind/transfer", TransferLedger)
+	app.Post("/ledger/:kind/devices", RegisterLedgerDevice)
+	app.Delete("/ledger/:kind/devices/:id", RevokeLedgerDevice)
 	return app
 }
 
-func call(t *testing.T, app *fiber.App, method, path, body string) (int, map[string]interface{}) {
+func call(t *testing.T, app *fiber.App, method, path, body string, headers ...string) (int, map[string]interface{}) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
 	resp, err := app.Test(req, -1)
 	if err != nil {
 		t.Fatal(err)
@@ -95,6 +107,45 @@ func fund(t *testing.T, app *fiber.App, fake *fakeLedgerBlink, sats string) {
 			t.Fatalf("invoice: %d %v", code, out)
 		}
 	}
+}
+
+// phone is a device key, like the one the Hub wallet makes on a phone.
+type phone struct {
+	priv *btcec.PrivateKey
+	pub  string
+}
+
+func newPhone(t *testing.T) phone {
+	t.Helper()
+	priv, err := btcec.NewPrivateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return phone{priv: priv, pub: hex.EncodeToString(schnorr.SerializePubKey(priv.PubKey()))}
+}
+
+func (p phone) headers(t *testing.T, action, accountID, body string, at time.Time) []string {
+	t.Helper()
+	msg := hubsig.Message(action, accountID, at.Unix(), []byte(body))
+	sig, err := schnorr.Sign(p.priv, msg[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return []string{"X-MW-Key", p.pub, "X-MW-Time", strconv.FormatInt(at.Unix(), 10), "X-MW-Sig", hex.EncodeToString(sig.Serialize())}
+}
+
+func link(t *testing.T, app *fiber.App, p phone) {
+	t.Helper()
+	if code, out := call(t, app, "POST", "/ledger/hub/devices", `{"publicKey":"`+p.pub+`","label":"test phone"}`); code != 201 {
+		t.Fatalf("link phone: %d %v", code, out)
+	}
+}
+
+// signed calls a send/transfer route with a fresh signature from p.
+func signed(t *testing.T, app *fiber.App, p phone, user, action, body string) (int, map[string]interface{}) {
+	t.Helper()
+	acc, _ := models.GetOrCreateLedgerAccount(user, "HUB")
+	return call(t, app, "POST", "/ledger/hub/"+action, body, p.headers(t, action, acc.ID, body, time.Now())...)
 }
 
 func myBalance(t *testing.T, userID string) int64 {
@@ -133,13 +184,15 @@ func TestLedgerReceiveAndSend(t *testing.T) {
 		t.Fatalf("deposit past the cap should be refused, got %d", code)
 	}
 
+	p := newPhone(t)
+	link(t, app, p)
 	for _, c := range []struct{ body, why string }{
 		{`{"address":"me@walletofsatoshi.com","amountSats":10}`, "non-Blink address"},
 		{`{"address":"bitcoinhighschool@blink.sv","amountSats":10}`, "BHS's own wallet"},
 		{`{"address":"nobody@blink.sv","amountSats":10}`, "unknown Blink user"},
 		{`{"address":"me@blink.sv","amountSats":401}`, "more than the balance"},
 	} {
-		if code, _ := call(t, app, "POST", "/ledger/hub/send", c.body); code != 400 {
+		if code, _ := signed(t, app, p, user, "send", c.body); code != 400 {
 			t.Fatalf("%s should be refused, got %d", c.why, code)
 		}
 	}
@@ -147,7 +200,7 @@ func TestLedgerReceiveAndSend(t *testing.T) {
 		t.Fatalf("refused sends must not reach Blink")
 	}
 
-	if code, out := call(t, app, "POST", "/ledger/hub/send", `{"address":"me@blink.sv","amountSats":100}`); code != 200 {
+	if code, out := signed(t, app, p, user, "send", `{"address":"me@blink.sv","amountSats":100}`); code != 200 {
 		t.Fatalf("send: %d %v", code, out)
 	}
 	if b := myBalance(t, user); b != 300 {
@@ -155,7 +208,7 @@ func TestLedgerReceiveAndSend(t *testing.T) {
 	}
 
 	fake.payStatus = "FAILURE"
-	if code, _ := call(t, app, "POST", "/ledger/hub/send", `{"address":"me@blink.sv","amountSats":50}`); code != 502 {
+	if code, _ := signed(t, app, p, user, "send", `{"address":"me@blink.sv","amountSats":50}`); code != 502 {
 		t.Fatalf("failed send should be 502, got %d", code)
 	}
 	if b := myBalance(t, user); b != 300 {
@@ -163,7 +216,8 @@ func TestLedgerReceiveAndSend(t *testing.T) {
 	}
 
 	fake.payErr = errors.New("timeout")
-	if code, _ := call(t, app, "POST", "/ledger/hub/send", `{"address":"me@blink.sv","amountSats":50}`); code != 202 {
+	// (A different body: the same body signed in the same second is a replay.)
+	if code, _ := signed(t, app, p, user, "send", `{"address":"me@blink.sv","amountSats":50,"note":"retry"}`); code != 202 {
 		t.Fatalf("unknown outcome should be 202 pending, got %d", code)
 	}
 	if b := myBalance(t, user); b != 250 {
@@ -179,7 +233,9 @@ func TestLedgerSendsPauseWhenBlinkIsShort(t *testing.T) {
 
 	totals, _ := models.GetLedgerTotals()
 	fake.balance = totals.MustCoverSats() - 1
-	if code, _ := call(t, app, "POST", "/ledger/hub/send", `{"address":"me@blink.sv","amountSats":10}`); code != 503 {
+	p := newPhone(t)
+	link(t, app, p)
+	if code, _ := signed(t, app, p, user, "send", `{"address":"me@blink.sv","amountSats":10}`); code != 503 {
 		t.Fatalf("sends must pause when Blink holds less than users are owed, got %d", code)
 	}
 	if fake.pays != 0 || myBalance(t, user) != 200 {
@@ -194,16 +250,79 @@ func TestLedgerTransferBetweenUsers(t *testing.T) {
 	fund(t, appA, fake, "300")
 	bobAcc, _ := models.GetOrCreateLedgerAccount(bob, "HUB")
 
-	if code, _ := call(t, appA, "POST", "/ledger/hub/transfer", `{"toAccountID":"`+bobAcc.ID+`","amountSats":120}`); code != 200 {
+	p := newPhone(t)
+	link(t, appA, p)
+	if code, _ := signed(t, appA, p, alice, "transfer", `{"toAccountID":"`+bobAcc.ID+`","amountSats":120}`); code != 200 {
 		t.Fatalf("transfer failed: %d", code)
 	}
 	if myBalance(t, alice) != 180 || myBalance(t, bob) != 120 {
 		t.Fatalf("want 180/120, got %d/%d", myBalance(t, alice), myBalance(t, bob))
 	}
-	if code, _ := call(t, appA, "POST", "/ledger/hub/transfer", `{"toAccountID":"not-a-uuid","amountSats":1}`); code != 400 {
+	if code, _ := signed(t, appA, p, alice, "transfer", `{"toAccountID":"not-a-uuid","amountSats":1}`); code != 400 {
 		t.Fatalf("bad recipient should be 400, got %d", code)
 	}
 	if fake.pays != 0 {
 		t.Fatalf("transfers inside BHS must not call Blink")
+	}
+}
+
+func TestHubSendsNeedTheLinkedPhone(t *testing.T) {
+	user := "u-" + uuid.New().String()[:8]
+	fake := &fakeLedgerBlink{invoiceStatus: "PENDING", payStatus: "SUCCESS", balance: 1_000_000}
+	app := ledgerApp(t, user, fake)
+	fund(t, app, fake, "500")
+	acc, _ := models.GetOrCreateLedgerAccount(user, "HUB")
+	body := `{"address":"me@blink.sv","amountSats":10}`
+
+	if code, _ := call(t, app, "POST", "/ledger/hub/send", body); code != 401 {
+		t.Fatalf("unsigned send must be refused, got %d", code)
+	}
+	p := newPhone(t)
+	if code, _ := signed(t, app, p, user, "send", body); code != 401 {
+		t.Fatalf("a phone that isn't linked must be refused, got %d", code)
+	}
+	link(t, app, p)
+	link(t, app, p) // linking the same key again is harmless
+
+	h := p.headers(t, "send", acc.ID, body, time.Now())
+	if code, _ := call(t, app, "POST", "/ledger/hub/send", `{"address":"me@blink.sv","amountSats":400}`, h...); code != 401 {
+		t.Fatalf("a signature for 10 sats must not approve 400, got %d", code)
+	}
+	if code, _ := call(t, app, "POST", "/ledger/hub/send", body, p.headers(t, "send", acc.ID, body, time.Now().Add(-10*time.Minute))...); code != 401 {
+		t.Fatalf("an old signature must be refused, got %d", code)
+	}
+	fresh := p.headers(t, "send", acc.ID, body, time.Now())
+	if code, _ := call(t, app, "POST", "/ledger/hub/send", body, fresh...); code != 200 {
+		t.Fatalf("good signed send failed: %d", code)
+	}
+	if code, _ := call(t, app, "POST", "/ledger/hub/send", body, fresh...); code != 401 {
+		t.Fatalf("a replayed signature must be refused, got %d", code)
+	}
+	if fake.pays != 1 || myBalance(t, user) != 490 {
+		t.Fatalf("want exactly one payment of 10, got %d payments, balance %d", fake.pays, myBalance(t, user))
+	}
+
+	// A second phone waits before it can send; a removed phone can't send.
+	p2 := newPhone(t)
+	link(t, app, p2)
+	if code, out := signed(t, app, p2, user, "send", body); code != 403 {
+		t.Fatalf("new second phone must wait, got %d %v", code, out)
+	}
+	_, view := call(t, app, "GET", "/ledger/hub", "")
+	devices := view["data"].(map[string]interface{})["devices"].([]interface{})
+	if len(devices) != 2 {
+		t.Fatalf("want 2 linked phones, got %d", len(devices))
+	}
+	firstID := devices[0].(map[string]interface{})["id"].(string)
+	if code, _ := call(t, app, "DELETE", "/ledger/hub/devices/"+firstID, ""); code != 200 {
+		t.Fatalf("remove phone: %d", code)
+	}
+	if code, _ := signed(t, app, p, user, "send", body); code != 401 {
+		t.Fatalf("a removed phone must be refused, got %d", code)
+	}
+	// Someone else's wallet can't link a key that's already taken.
+	other := ledgerApp(t, "u-"+uuid.New().String()[:8], fake)
+	if code, _ := call(t, other, "POST", "/ledger/hub/devices", `{"publicKey":"`+p2.pub+`"}`); code != 400 {
+		t.Fatalf("taking another wallet's key must be refused, got %d", code)
 	}
 }

@@ -43,7 +43,7 @@ func main() {
 
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:  "*",
-		AllowHeaders:  "Origin, Content-Type, Accept, Authorization, X-Device",
+		AllowHeaders:  "Origin, Content-Type, Accept, Authorization, X-Device, X-MW-Key, X-MW-Time, X-MW-Sig",
 		ExposeHeaders: "Content-Length",
 	}))
 

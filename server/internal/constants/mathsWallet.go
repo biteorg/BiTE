@@ -35,3 +35,10 @@ const MATHS_WALLET_PUZZLE_CAP_SATS = 500
 // MATHS_WALLET_FIRST_CRACK_GIFTS users to crack their copy of a wallet type.
 const MATHS_WALLET_FIRST_CRACK_GIFT_SATS = 100
 const MATHS_WALLET_FIRST_CRACK_GIFTS = 10
+
+// MATHS_WALLET_BOUNTY_SATS is the one-time prize for cracking each Level 3-4
+// wallet type (Hub, Seed, Lattice, Hash).
+const MATHS_WALLET_BOUNTY_SATS = 500
+
+// MATHS_WALLET_BOUNTY_CLAIMS_PER_HOUR limits bounty claim attempts per user.
+const MATHS_WALLET_BOUNTY_CLAIMS_PER_HOUR = 10

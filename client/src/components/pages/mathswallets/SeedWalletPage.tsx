@@ -9,6 +9,7 @@ import { useAuthStore } from "../../../stores/auth";
 import { closeSeedWallet, openSeedWallet, seedPublicKey, signSeedRequest } from "../../../utils/seedKey";
 import type { TLedgerView } from "../../../types/mathsWallet";
 import { OpenWithWords } from "../../ui/mathswallets/OpenWithWords";
+import { BountyCard } from "../../ui/mathswallets/BountyCard";
 import { BalanceCard, HistoryCard, ReceiveCard, SendCard } from "../../ui/mathswallets/LedgerWalletParts";
 import { headerCall, short, type TSigner } from "../../../utils/ledgerWallet";
 
@@ -90,6 +91,7 @@ export const SeedWalletPage: React.FC = () => {
             />
           </div>
           <HistoryCard entries={view.entries} />
+          <BountyCard kind="SEED" />
           <button
             type="button"
             className="inline-flex items-center gap-2 self-start text-sm text-(--muted-foreground) hover:underline"

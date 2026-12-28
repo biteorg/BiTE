@@ -9,6 +9,7 @@ import { closePQWallet, openPQWallet, pqCall, pqKeyID, type TPQKind } from "../.
 import { short } from "../../../utils/ledgerWallet";
 import type { TLedgerView } from "../../../types/mathsWallet";
 import { OpenWithWords } from "../../ui/mathswallets/OpenWithWords";
+import { BountyCard } from "../../ui/mathswallets/BountyCard";
 import { BalanceCard, Card, HistoryCard, ReceiveCard, SendCard } from "../../ui/mathswallets/LedgerWalletParts";
 
 const INFO: Record<
@@ -140,6 +141,7 @@ export const PQWalletPage: React.FC<{ kind: TPQKind }> = ({ kind }) => {
             />
           </div>
           <HistoryCard entries={view.entries} />
+          <BountyCard kind={kind === "lattice" ? "LATTICE" : "HASH"} />
           <button
             type="button"
             className="inline-flex items-center gap-2 self-start text-sm text-(--muted-foreground) hover:underline"

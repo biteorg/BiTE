@@ -8,6 +8,7 @@ import { mathsWalletAPI } from "../../../api/mathsWallet";
 import { useAuthStore } from "../../../stores/auth";
 import { createHubKey, hubPublicKey, signHubRequest } from "../../../utils/hubKey";
 import type { TLedgerView } from "../../../types/mathsWallet";
+import { BountyCard } from "../../ui/mathswallets/BountyCard";
 import {
   BalanceCard,
   Card,
@@ -155,6 +156,7 @@ export const HubWalletPage: React.FC = () => {
           </Card>
 
           <HistoryCard entries={view.entries} />
+          <BountyCard kind="HUB" />
         </>
       )}
     </div>

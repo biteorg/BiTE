@@ -64,13 +64,9 @@ export const MathsWalletsPage: React.FC = () => {
         tomorrow&apos;s cryptography, and see which ones you can crack.
       </p>
 
-      <h2 className="text-xl font-semibold text-(--foreground) mb-3">Wallets</h2>
-      <div className="mb-10">
-        <MathsWalletList />
-      </div>
-
       <h2 className="text-xl font-semibold text-(--foreground) mb-3">Lightning wallets</h2>
       <div className="mb-10 flex flex-col gap-3">
+        <MathsWalletList />
         <Link
           to="/u/maths-wallets/hub"
           className="rounded-(--radius) border border-(--border) bg-(--card) p-5 flex items-center gap-4

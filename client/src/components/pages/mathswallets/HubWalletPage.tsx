@@ -17,11 +17,14 @@ import {
   SendCard,
 } from "../../ui/mathswallets/LedgerWalletParts";
 import { buttonClass, headerCall, short, type TSigner } from "../../../utils/ledgerWallet";
+import { SITE_BASE, useWalletBase } from "../../../utils/walletApp";
+import { AndroidAppButton } from "../../ui/mathswallets/AndroidAppButton";
 
 const KIND = "hub";
 
 export const HubWalletPage: React.FC = () => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
+  const base = useWalletBase();
   const userID = useAuthStore((state) => state.auth.user.id);
   const queryClient = useQueryClient();
   const [myKey, setMyKey] = React.useState<string | null>(() => (userID ? hubPublicKey(userID) : null));
@@ -69,23 +72,28 @@ export const HubWalletPage: React.FC = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto px-2 sm:px-4 py-4 flex flex-col gap-4">
-      <Link to="/u/maths-wallets" className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit">
-        <ArrowLeft className="h-4 w-4" /> Maths Wallets
-      </Link>
+      {base === SITE_BASE && (
+        <Link to="/u/maths-wallets" className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit">
+          <ArrowLeft className="h-4 w-4" /> Maths Wallets
+        </Link>
+      )}
       <div>
         <p className="text-xs uppercase tracking-wide text-(--muted-foreground)">Level 3 · Current Standard · Lightning</p>
         <h1 className="text-2xl font-bold text-(--foreground)">Hub wallet</h1>
         <p className="text-(--muted-foreground) max-w-2xl">
           Built like BlueWallet: one Lightning node (BitcoinHighSchool.com&apos;s Blink wallet), many accounts. Every
           payment you make is approved by a secp256k1 Schnorr signature from a key that only exists on this device.{" "}
-          <Link to="/u/maths-wallets/wiki/schnorr-signatures" className="text-(--primary) hover:underline">
+          <Link to={`${base}/wiki/schnorr-signatures`} className="text-(--primary) hover:underline">
             Learn the maths
           </Link>{" "}
           ·{" "}
-          <Link to="/u/maths-wallets/wiki/wallet-info-hub" className="text-(--primary) hover:underline">
+          <Link to={`${base}/wiki/wallet-info-hub`} className="text-(--primary) hover:underline">
             About this wallet
           </Link>
         </p>
+        <div className="mt-2">
+          <AndroidAppButton app="hub" title="Hub wallet" />
+        </div>
       </div>
 
       {isPending && <Loader2 className="h-6 w-6 animate-spin text-(--muted-foreground)" />}

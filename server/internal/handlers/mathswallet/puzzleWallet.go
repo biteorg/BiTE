@@ -236,6 +236,16 @@ var AdminWalletStats = func(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
+	downloads, err := models.AppDownloads()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	var lnRows []fiber.Map
+	for _, k := range lnStats {
+		d := downloads[strings.ToLower(k.Kind)]
+		lnRows = append(lnRows, fiber.Map{"kind": k.Kind, "people": k.People, "accounts": k.Accounts, "balanceSats": k.BalanceSats,
+			"appPeople": d.People, "appDownloads": d.Downloads})
+	}
 
 	// "Opened every type" counts open (not paused) puzzle types per level.
 	levelKinds := map[int][]string{3: {"HUB", "SEED"}, 4: {"LATTICE", "HASH"}}
@@ -249,6 +259,7 @@ var AdminWalletStats = func(c *fiber.Ctx) error {
 		puzzleRows = append(puzzleRows, fiber.Map{
 			"slug": t.Slug, "title": t.Title, "level": t.Level, "scheme": t.Scheme, "status": t.Status,
 			"players": s.Players, "cracked": s.Cracked, "giftsGiven": s.Gifts, "giftsLeft": left, "balanceSats": s.BalanceSats,
+			"appPeople": downloads[t.Slug].People, "appDownloads": downloads[t.Slug].Downloads,
 		})
 		if t.Status != "PAUSED" {
 			levelKinds[t.Level] = append(levelKinds[t.Level], models.PuzzleLedgerKind(t.ID))
@@ -269,8 +280,9 @@ var AdminWalletStats = func(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
 	return c.JSON(fiber.Map{"status": "success", "data": fiber.Map{
-		"puzzleTypes": puzzleRows, "lightning": lnStats, "levels": levels,
-		"allTypes": len(all), "openedEverything": everything,
+		"puzzleTypes": puzzleRows, "lightning": lnRows, "levels": levels,
+		"appsEnabled": apkBaseURL() != "",
+		"allTypes":    len(all), "openedEverything": everything,
 		"note": "Seed and Level 4 opens are counted from this update onwards.",
 	}})
 }

@@ -147,6 +147,12 @@ class MathsWalletAPI {
 
   claimBounty = async (kind: string, signature: string) =>
     this.send("POST", `/bounties/${encodeURIComponent(kind.toLowerCase())}/claim`, { signature });
+
+  // ---- Android wallet apps (optional) ----
+  getWalletApps = async () => this.send("GET", "/apps");
+
+  downloadWalletApp = async (app: string) =>
+    this.send("POST", `/apps/${encodeURIComponent(app.toLowerCase())}/download`);
 }
 
 export const mathsWalletAPI = new MathsWalletAPI();

@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { mathsWalletAPI } from "../../../api/mathsWallet";
+import { useWalletBase } from "../../../utils/walletApp";
 import {
   MATHS_LEVEL_NAMES,
   type TMathsWalletPage,
@@ -9,6 +10,7 @@ import {
 
 /** Wiki pages grouped by level, foundations first. */
 export const MathsWikiList: React.FC = () => {
+  const base = useWalletBase();
   const { data, isPending, isError } = useQuery({
     queryKey: ["mathswallet-pages", "WIKI"],
     queryFn: () => mathsWalletAPI.getPages({ kind: "WIKI" }),
@@ -41,7 +43,7 @@ export const MathsWikiList: React.FC = () => {
               .map((p) => (
                 <li key={p.slug}>
                   <Link
-                    to={`/u/maths-wallets/wiki/${p.slug}`}
+                    to={`${base}/wiki/${p.slug}`}
                     className="text-(--primary) hover:underline"
                   >
                     {p.title}

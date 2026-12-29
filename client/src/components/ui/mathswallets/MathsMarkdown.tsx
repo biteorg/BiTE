@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { Link } from "react-router-dom";
+import { useWalletBase, walletHref } from "../../../utils/walletApp";
 import { usePostHog } from "@posthog/react";
 import "katex/dist/katex.min.css";
 import { mathsWalletAPI } from "../../../api/mathsWallet";
@@ -24,6 +25,7 @@ export const MathsMarkdown: React.FC<MathsMarkdownProps> = ({
   pageSlug,
 }) => {
   const posthog = usePostHog();
+  const base = useWalletBase();
 
   return (
     <div className="text-(--foreground) leading-relaxed space-y-4 break-words">
@@ -68,7 +70,7 @@ export const MathsMarkdown: React.FC<MathsMarkdownProps> = ({
           a: ({ href = "", children }) => {
             if (href.startsWith("/")) {
               return (
-                <Link to={href} className="text-(--primary) underline">
+                <Link to={walletHref(href, base)} className="text-(--primary) underline">
                   {children}
                 </Link>
               );

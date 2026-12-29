@@ -11,6 +11,8 @@ import type { TLedgerView } from "../../../types/mathsWallet";
 import { OpenWithWords } from "../../ui/mathswallets/OpenWithWords";
 import { BountyCard } from "../../ui/mathswallets/BountyCard";
 import { BalanceCard, Card, HistoryCard, ReceiveCard, SendCard } from "../../ui/mathswallets/LedgerWalletParts";
+import { SITE_BASE, useWalletBase } from "../../../utils/walletApp";
+import { AndroidAppButton } from "../../ui/mathswallets/AndroidAppButton";
 
 const INFO: Record<
   TPQKind,
@@ -40,6 +42,7 @@ const INFO: Record<
 
 export const PQWalletPage: React.FC<{ kind: TPQKind }> = ({ kind }) => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
+  const base = useWalletBase();
   const userID = useAuthStore((state) => state.auth.user.id);
   const queryClient = useQueryClient();
   const info = INFO[kind];
@@ -60,22 +63,27 @@ export const PQWalletPage: React.FC<{ kind: TPQKind }> = ({ kind }) => {
 
   return (
     <div className="w-full max-w-3xl mx-auto px-2 sm:px-4 py-4 flex flex-col gap-4">
-      <Link to="/u/maths-wallets" className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit">
-        <ArrowLeft className="h-4 w-4" /> Maths Wallets
-      </Link>
+      {base === SITE_BASE && (
+        <Link to="/u/maths-wallets" className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit">
+          <ArrowLeft className="h-4 w-4" /> Maths Wallets
+        </Link>
+      )}
       <div>
         <p className="text-xs uppercase tracking-wide text-(--muted-foreground)">Level 4 · Future Standard? · Lightning</p>
         <h1 className="text-2xl font-bold text-(--foreground)">{info.title}</h1>
         <p className="text-(--muted-foreground) max-w-2xl">
           {info.blurb}{" "}
-          <Link to={`/u/maths-wallets/wiki/${info.learn}`} className="text-(--primary) hover:underline">
+          <Link to={`${base}/wiki/${info.learn}`} className="text-(--primary) hover:underline">
             Learn the maths
           </Link>{" "}
           ·{" "}
-          <Link to={`/u/maths-wallets/wiki/${info.about}`} className="text-(--primary) hover:underline">
+          <Link to={`${base}/wiki/${info.about}`} className="text-(--primary) hover:underline">
             About this wallet
           </Link>
         </p>
+        <div className="mt-2">
+          <AndroidAppButton app={kind} title={info.title} />
+        </div>
       </div>
 
       <Card title="Today's keys vs this wallet's">

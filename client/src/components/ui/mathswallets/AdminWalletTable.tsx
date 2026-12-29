@@ -15,16 +15,33 @@ type TPuzzleTypeRow = {
   giftsGiven: number;
   giftsLeft: number;
   balanceSats: number;
+  appPeople: number;
+  appDownloads: number;
 };
-type TKindRow = { kind: string; people: number; accounts: number; balanceSats: number };
+type TKindRow = {
+  kind: string;
+  people: number;
+  accounts: number;
+  balanceSats: number;
+  appPeople: number;
+  appDownloads: number;
+};
 type TStats = {
   puzzleTypes: TPuzzleTypeRow[];
   lightning: TKindRow[];
   levels: { level: number; types: number; openedAll: number }[];
   allTypes: number;
   openedEverything: number;
+  appsEnabled: boolean;
   note: string;
 };
+
+const Downloads: React.FC<{ people: number; downloads: number }> = ({ people, downloads }) => (
+  <>
+    {people}
+    {downloads > people && <span className="block text-xs text-(--muted-foreground)">{downloads} downloads</span>}
+  </>
+);
 
 const KIND_NAMES: Record<string, string> = { HUB: "Hub wallet", SEED: "Seed wallet", LATTICE: "Lattice wallet", HASH: "Hash wallet" };
 const KIND_LEVEL: Record<string, number> = { HUB: 3, SEED: 3, LATTICE: 4, HASH: 4 };
@@ -104,6 +121,7 @@ export const AdminWalletTable: React.FC = () => {
                   <th className={th}>Cracked</th>
                   <th className={th}>100-sat gifts left</th>
                   <th className={th}>Sats held</th>
+                  <th className={th}>Android app</th>
                   <th className={th}></th>
                 </tr>
               </thead>
@@ -120,6 +138,9 @@ export const AdminWalletTable: React.FC = () => {
                     <td className={td}>{w.cracked}</td>
                     <td className={td}>{w.giftsLeft} of 10</td>
                     <td className={td}>{w.balanceSats.toLocaleString()}</td>
+                    <td className={td}>
+                      <Downloads people={w.appPeople} downloads={w.appDownloads} />
+                    </td>
                     <td className={td + " whitespace-nowrap"}>
                       <button
                         type="button"
@@ -147,6 +168,7 @@ export const AdminWalletTable: React.FC = () => {
                   <th className={th}>People who opened it</th>
                   <th className={th}>Wallets</th>
                   <th className={th}>Sats held</th>
+                  <th className={th}>Android app</th>
                 </tr>
               </thead>
               <tbody>
@@ -157,6 +179,9 @@ export const AdminWalletTable: React.FC = () => {
                     <td className={td}>{k.people}</td>
                     <td className={td}>{k.accounts}</td>
                     <td className={td}>{k.balanceSats.toLocaleString()}</td>
+                    <td className={td}>
+                      <Downloads people={k.appPeople} downloads={k.appDownloads} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -165,6 +190,10 @@ export const AdminWalletTable: React.FC = () => {
           <p className="text-xs text-(--muted-foreground) -mt-3">
             Seed and Level 4 wallets belong to their 12 words, so one set of words shared by several people is one
             wallet.
+          </p>
+          <p className="text-xs text-(--muted-foreground) -mt-3">
+            Android app: people who downloaded it (and total downloads, if some downloaded more than once).{" "}
+            {stats.appsEnabled ? "Downloads are on." : "Download buttons are hidden until the APKs are published."}
           </p>
         </>
       )}

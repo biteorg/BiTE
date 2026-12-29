@@ -12,11 +12,14 @@ import { OpenWithWords } from "../../ui/mathswallets/OpenWithWords";
 import { BountyCard } from "../../ui/mathswallets/BountyCard";
 import { BalanceCard, HistoryCard, ReceiveCard, SendCard } from "../../ui/mathswallets/LedgerWalletParts";
 import { headerCall, short, type TSigner } from "../../../utils/ledgerWallet";
+import { SITE_BASE, useWalletBase } from "../../../utils/walletApp";
+import { AndroidAppButton } from "../../ui/mathswallets/AndroidAppButton";
 
 const KIND = "seed";
 
 export const SeedWalletPage: React.FC = () => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
+  const base = useWalletBase();
   const userID = useAuthStore((state) => state.auth.user.id);
   const queryClient = useQueryClient();
   const [pubKey, setPubKey] = React.useState<string | null>(() => (userID ? seedPublicKey(userID) : null));
@@ -38,23 +41,28 @@ export const SeedWalletPage: React.FC = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto px-2 sm:px-4 py-4 flex flex-col gap-4">
-      <Link to="/u/maths-wallets" className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit">
-        <ArrowLeft className="h-4 w-4" /> Maths Wallets
-      </Link>
+      {base === SITE_BASE && (
+        <Link to="/u/maths-wallets" className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit">
+          <ArrowLeft className="h-4 w-4" /> Maths Wallets
+        </Link>
+      )}
       <div>
         <p className="text-xs uppercase tracking-wide text-(--muted-foreground)">Level 3 · Current Standard · Lightning</p>
         <h1 className="text-2xl font-bold text-(--foreground)">Seed wallet</h1>
         <p className="text-(--muted-foreground) max-w-2xl">
           Built like Phoenix: 12 words (BIP-39) grow a 512-bit seed, and the seed grows this wallet&apos;s key (BIP-32).
           The words never leave this device; BitcoinHighSchool.com sees only the public key and signatures.{" "}
-          <Link to="/u/maths-wallets/wiki/seed-words-bip39" className="text-(--primary) hover:underline">
+          <Link to={`${base}/wiki/seed-words-bip39`} className="text-(--primary) hover:underline">
             Learn the maths
           </Link>{" "}
           ·{" "}
-          <Link to="/u/maths-wallets/wiki/wallet-info-seed" className="text-(--primary) hover:underline">
+          <Link to={`${base}/wiki/wallet-info-seed`} className="text-(--primary) hover:underline">
             About this wallet
           </Link>
         </p>
+        <div className="mt-2">
+          <AndroidAppButton app="seed" title="Seed wallet" />
+        </div>
       </div>
 
       {!pubKey && (

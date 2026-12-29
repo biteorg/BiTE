@@ -5,6 +5,7 @@ import { MissionSection } from "./landing/MissionSection";
 import { Footer } from "./landing/Footer";
 import { CurriculumPreviewSection } from "./landing/CurriculumPreviewSection";
 import { ChessPuzzlesSection } from "./landing/ChessPuzzlesSection";
+import { MathsWalletsSection } from "./landing/MathsWalletsSection";
 import { RewardsSection } from "./landing/RewardsSection";
 import { LandingNavbar } from "./landing/LandingNavbar";
 import { useLocation } from "react-router-dom";
@@ -14,6 +15,7 @@ export const LandingPage: React.FC = () => {
   const location = useLocation();
   const isSatsRewardEnabled = useFeatureFlagEnabled("sats-reward");
   const isChessPuzzleEnabled = useFeatureFlagEnabled("chesspuzzle");
+  const isMathsWalletsEnabled = useFeatureFlagEnabled("maths-wallets");
 
   React.useEffect(() => {
     if (location.hash) {
@@ -31,6 +33,7 @@ export const LandingPage: React.FC = () => {
       <LandingNavbar />
       <HeroSection />
       <CurriculumPreviewSection />
+      {isMathsWalletsEnabled && <MathsWalletsSection />}
       {isChessPuzzleEnabled && <ChessPuzzlesSection />}
       {isSatsRewardEnabled && <RewardsSection />}
       <FeaturesSection />

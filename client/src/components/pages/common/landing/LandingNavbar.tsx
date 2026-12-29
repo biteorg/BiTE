@@ -10,6 +10,7 @@ import { ApkDownloadDropdown } from "../../../ui/shared/ApkDownloadDropdown";
 export const LandingNavbar: React.FC = () => {
   const isSatsRewardEnabled = useFeatureFlagEnabled("sats-reward");
   const isChessPuzzleEnabled = useFeatureFlagEnabled("chesspuzzle");
+  const isMathsWalletsEnabled = useFeatureFlagEnabled("maths-wallets");
   const auth = useAuthStore((state) => state.auth);
   const isLoggedIn = !!auth.accessToken;
 
@@ -65,6 +66,14 @@ export const LandingNavbar: React.FC = () => {
           >
             Curriculum
           </a>
+          {isMathsWalletsEnabled && (
+            <a
+              href="/#maths-wallets"
+              className="hover:text-purple-600 transition-colors"
+            >
+              Maths Wallets
+            </a>
+          )}
           {isChessPuzzleEnabled && (
             <a
               href="/#chess-puzzles"

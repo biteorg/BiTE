@@ -23,6 +23,8 @@ import { NetworkChip, WalletStatusChip } from "../../ui/mathswallets/MathsWallet
 import { PageNotFound } from "../common/PageNotFound";
 import { BalanceCard, HistoryCard, ReceiveCard, SendCard } from "../../ui/mathswallets/LedgerWalletParts";
 import { headerCall } from "../../../utils/ledgerWallet";
+import { SITE_BASE, useWalletBase } from "../../../utils/walletApp";
+import { AndroidAppButton } from "../../ui/mathswallets/AndroidAppButton";
 
 const COMMON_FACTS = `
 - This wallet is **deliberately weak**. That is the lesson.
@@ -132,6 +134,7 @@ const PhraseTester: React.FC<{ clue: string }> = ({ clue }) => {
 
 export const MathsWalletPlayPage: React.FC = () => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
+  const base = useWalletBase();
   const posthog = usePostHog();
   const queryClient = useQueryClient();
   const { slug = "" } = useParams();
@@ -215,12 +218,14 @@ export const MathsWalletPlayPage: React.FC = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto px-2 sm:px-4 py-4 flex flex-col gap-6">
-      <Link
-        to="/u/maths-wallets"
-        className="inline-flex items-center gap-1 text-sm text-(--muted-foreground) hover:text-(--foreground)"
-      >
-        <ArrowLeft className="h-4 w-4" /> Maths Wallets
-      </Link>
+      {base === SITE_BASE && (
+        <Link
+          to="/u/maths-wallets"
+          className="inline-flex items-center gap-1 text-sm text-(--muted-foreground) hover:text-(--foreground)"
+        >
+          <ArrowLeft className="h-4 w-4" /> Maths Wallets
+        </Link>
+      )}
 
       {walletQuery.isPending && <p className="text-(--muted-foreground)">Loading wallet…</p>}
       {walletQuery.isError && (
@@ -240,12 +245,13 @@ export const MathsWalletPlayPage: React.FC = () => {
             </div>
             {SCHEME_WIKI_SLUG[wallet.scheme] && (
               <Link
-                to={`/u/maths-wallets/wiki/${SCHEME_WIKI_SLUG[wallet.scheme]}`}
+                to={`${base}/wiki/${SCHEME_WIKI_SLUG[wallet.scheme]}`}
                 className="inline-flex items-center gap-1 text-sm text-(--primary) hover:underline w-fit"
               >
                 <BookOpen className="h-4 w-4" /> Learn the maths
               </Link>
             )}
+            <AndroidAppButton app={wallet.slug} title={wallet.title} />
           </header>
 
           {!wallet.agreed && wallet.status !== "PAUSED" && (

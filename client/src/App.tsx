@@ -1,5 +1,5 @@
 import React, { Fragment } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import "./App.css";
 import { NotificationInitializer } from "./components/ui/shared/NotificationInitializer";
 import { useAuthStore } from "./stores/auth";
@@ -16,6 +16,13 @@ import { PrivacyPolicy } from "./components/pages/common/PrivacyPolicy";
 import { TermsOfService } from "./components/pages/common/TermsOfService";
 import { Contact } from "./components/pages/common/Contact";
 import { RewardsInfoPage } from "./components/pages/common/rewards/RewardsInfoPage";
+import { WalletAppRoutes } from "./routes/walletAppRoutes";
+
+/** Signed out inside a wallet app: sign in, then come back to the wallet. */
+const AppSignIn: React.FC = () => {
+  const { pathname } = useLocation();
+  return <Navigate to={`/auth/signin?next=${encodeURIComponent(pathname)}`} replace />;
+};
 
 export const App: React.FC = () => {
   const auth = useAuthStore((state) => state.auth);
@@ -41,6 +48,7 @@ export const App: React.FC = () => {
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/terms-of-service" element={<TermsOfService />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/app/*" element={<AppSignIn />} />
               <Route path="/*" element={<AuthRoutes />} />
             </Routes>
           </Fragment>
@@ -51,6 +59,7 @@ export const App: React.FC = () => {
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/rewards" element={<RewardsInfoPage />} />
+              <Route path="/app/*" element={<WalletAppRoutes />} />
               <Route path="/*" element={<UserRoutes />} />
               <Route
                 path="/"

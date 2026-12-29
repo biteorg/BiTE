@@ -65,7 +65,7 @@ func Db() *gorm.DB {
 			&MathsWallet{}, &MathsWalletAgreement{}, &MathsWalletAttempt{}, &MathsWalletPayout{},
 			&SiteTime{}, &MathsWalletLinkClick{},
 			&MathsLedgerAccount{}, &MathsLedgerEntry{}, &MathsLedgerInvoice{},
-			&MathsWalletDevice{}, &MathsWalletUsedSignature{}, &MathsWalletUserPuzzle{}, &MathsWalletOpen{}, &MathsWalletBounty{})
+			&MathsWalletDevice{}, &MathsWalletUsedSignature{}, &MathsWalletUserPuzzle{}, &MathsWalletOpen{}, &MathsWalletBounty{}, &MathsWalletAppDownload{})
 		if err != nil {
 			log.Fatal("Failed to make auto migration", err)
 		}

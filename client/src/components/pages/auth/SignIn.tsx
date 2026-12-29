@@ -3,7 +3,8 @@ import { Loader2 } from "lucide-react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
+import { appReturnPath } from "../../../utils/walletApp";
 import type { TAuth, TSignInInPut } from "../../../types/auth";
 import { useAuthStore } from "../../../stores/auth";
 import { useNotificationStore } from "../../../stores/notification";
@@ -13,6 +14,7 @@ import { Button } from "../../ui/shared/Btn";
 
 export const SignIn: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const updateAuth = useAuthStore((state) => state.updateAuth);
 
   const showCardNotification = useNotificationStore(
@@ -29,7 +31,7 @@ export const SignIn: React.FC = () => {
       return;
     }
     if (auth.user.role === "USER") {
-      navigate("/u/dashboard", { replace: true });
+      navigate(appReturnPath(location.search) ?? "/u/dashboard", { replace: true });
       return;
     }
     navigate("/auth/signin");

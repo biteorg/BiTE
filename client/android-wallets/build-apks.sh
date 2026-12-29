@@ -32,10 +32,12 @@ npx cap sync android
 GRADLE_FILE=android/app/build.gradle
 STRINGS=android/app/src/main/res/values/strings.xml
 CONFIG=android/app/src/main/assets/capacitor.config.json
-cp "$GRADLE_FILE" "$GRADLE_FILE.orig"
-cp "$STRINGS" "$STRINGS.orig"
-grep -q 'applicationId "com.bitcoinhighschool.app"' "$GRADLE_FILE.orig" || { echo "build.gradle changed shape: applicationId not found"; exit 1; }
-grep -q 'versionCode 1$' "$GRADLE_FILE.orig" || { echo "build.gradle changed shape: versionCode not found"; exit 1; }
+# Originals are kept outside android/: Android rejects stray files in res/.
+ORIG=$(mktemp -d)
+cp "$GRADLE_FILE" "$ORIG/build.gradle"
+cp "$STRINGS" "$ORIG/strings.xml"
+grep -q 'applicationId "com.bitcoinhighschool.app"' "$ORIG/build.gradle" || { echo "build.gradle changed shape: applicationId not found"; exit 1; }
+grep -q 'versionCode 1$' "$ORIG/build.gradle" || { echo "build.gradle changed shape: versionCode not found"; exit 1; }
 
 # Signing: android/app/build.gradle reads android/keystore.properties (gitignored).
 umask 077
@@ -57,11 +59,11 @@ while IFS=$'\t' read -r ID NAME APPPATH; do
 
   sed -e "s/applicationId \"com.bitcoinhighschool.app\"/applicationId \"$APP_ID\"/" \
       -e "s/versionCode 1\$/versionCode $MW_VERSION_CODE/" \
-      -e "s/versionName \"1.0\"/versionName \"$VERSION_NAME\"/" "$GRADLE_FILE.orig" > "$GRADLE_FILE"
+      -e "s/versionName \"1.0\"/versionName \"$VERSION_NAME\"/" "$ORIG/build.gradle" > "$GRADLE_FILE"
   sed -e "s#<string name=\"app_name\">.*</string>#<string name=\"app_name\">$NAME</string>#" \
       -e "s#<string name=\"title_activity_main\">.*</string>#<string name=\"title_activity_main\">$NAME</string>#" \
       -e "s#<string name=\"package_name\">.*</string>#<string name=\"package_name\">$APP_ID</string>#" \
-      -e "s#<string name=\"custom_url_scheme\">.*</string>#<string name=\"custom_url_scheme\">$APP_ID</string>#" "$STRINGS.orig" > "$STRINGS"
+      -e "s#<string name=\"custom_url_scheme\">.*</string>#<string name=\"custom_url_scheme\">$APP_ID</string>#" "$ORIG/strings.xml" > "$STRINGS"
   APP_ID="$APP_ID" NAME="$NAME" URL="$SITE$APPPATH" node -e '
     const c = { appId: process.env.APP_ID, appName: process.env.NAME, webDir: "dist",
                 server: { url: process.env.URL, androidScheme: "https" } };
@@ -79,6 +81,7 @@ while IFS=$'\t' read -r ID NAME APPPATH; do
   echo "   OK: signed with the Maths Wallets key, $APP_ID v$VERSION_NAME, opens $APPPATH"
 done
 
-mv "$GRADLE_FILE.orig" "$GRADLE_FILE"
-mv "$STRINGS.orig" "$STRINGS"
+cp "$ORIG/build.gradle" "$GRADLE_FILE"
+cp "$ORIG/strings.xml" "$STRINGS"
+rm -rf "$ORIG"
 (cd "$OUT" && sha256sum maths-wallet-*.apk > SHA256SUMS && ls -l)

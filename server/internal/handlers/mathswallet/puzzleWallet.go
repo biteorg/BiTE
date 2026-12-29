@@ -259,7 +259,7 @@ var AdminWalletStats = func(c *fiber.Ctx) error {
 		puzzleRows = append(puzzleRows, fiber.Map{
 			"slug": t.Slug, "title": t.Title, "level": t.Level, "scheme": t.Scheme, "status": t.Status,
 			"players": s.Players, "cracked": s.Cracked, "giftsGiven": s.Gifts, "giftsLeft": left, "balanceSats": s.BalanceSats,
-			"appPeople": downloads[t.Slug].People, "appDownloads": downloads[t.Slug].Downloads,
+			"appPeople": downloads[strings.ToLower(t.Scheme)].People, "appDownloads": downloads[strings.ToLower(t.Scheme)].Downloads,
 		})
 		if t.Status != "PAUSED" {
 			levelKinds[t.Level] = append(levelKinds[t.Level], models.PuzzleLedgerKind(t.ID))

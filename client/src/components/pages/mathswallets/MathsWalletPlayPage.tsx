@@ -251,7 +251,7 @@ export const MathsWalletPlayPage: React.FC = () => {
                 <BookOpen className="h-4 w-4" /> Learn the maths
               </Link>
             )}
-            <AndroidAppButton app={wallet.slug} title={wallet.title} />
+            <AndroidAppButton app={wallet.scheme.toLowerCase()} title={wallet.title} />
           </header>
 
           {!wallet.agreed && wallet.status !== "PAUSED" && (

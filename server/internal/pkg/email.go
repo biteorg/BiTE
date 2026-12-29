@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"log"
+	"net/mail"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,19 +19,24 @@ type Email struct {
 
 // sends email to mails of all categories using resend
 func (e *Email) sendMailHTML(html, subject string) error {
+	return e.sendMail("BiTE <"+os.Getenv("RESEND_SENDER_EMAIL")+">", "support@bitcoinhighschool.com", html, subject)
+}
+
+// sendMail sends through Resend with a chosen From line (on a domain verified
+// in Resend: contact.bitcoinhighschool.com) and Reply-To address.
+func (e *Email) sendMail(from, replyTo, html, subject string) error {
 	resendApiKey := os.Getenv("RESEND_API_KEY")
-	senderMail := os.Getenv("RESEND_SENDER_EMAIL")
 
 	client := resend.NewClient(resendApiKey)
 
 	params := &resend.SendEmailRequest{
-		From:    "BiTE <" + senderMail + ">",
+		From:    from,
 		To:      []string{e.Recipient},
 		Html:    html,
 		Subject: subject,
 		// Cc:      []string{"cc@example.com"},
 		// Bcc:     []string{"bcc@example.com"},
-		ReplyTo: "support@bitcoinhighschool.com",
+		ReplyTo: replyTo,
 	}
 
 	sent, err := client.Emails.Send(params)
@@ -178,4 +184,37 @@ func (e *Email) SendSatsRewardNotification(name string, rewards []RewardInfo, su
 	}
 
 	return nil
+}
+
+var contactMessageTmpl = template.Must(template.New("contact").Parse(`<div style="font-family: Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #222">
+<p style="margin: 0 0 12px">New message from the <strong>BitcoinHighSchool.com</strong> Contact page.</p>
+<table role="presentation" style="border-collapse: collapse; margin-bottom: 16px">
+<tr><td style="padding: 4px 12px 4px 0; color: #777">Name</td><td style="padding: 4px 0">{{ .Name }}</td></tr>
+<tr><td style="padding: 4px 12px 4px 0; color: #777">Email</td><td style="padding: 4px 0">{{ .Email }}</td></tr>
+<tr><td style="padding: 4px 12px 4px 0; color: #777">Subject</td><td style="padding: 4px 0">{{ .Subject }}</td></tr>
+</table>
+<div style="white-space: pre-wrap; border-left: 3px solid #ffa938; padding: 8px 12px; background: #fafafa">{{ .Message }}</div>
+<p style="margin: 16px 0 0; color: #777; font-size: 13px">Reply to this email to answer {{ .Name }} directly.</p>
+</div>`))
+
+// SendContactMessage forwards a Contact page message to e.Recipient, with the
+// visitor's address as Reply-To so a reply goes straight back to them.
+func (e *Email) SendContactMessage(name, fromEmail, subject, message string) error {
+	html, err := RenderContactMessage(name, fromEmail, subject, message)
+	if err != nil {
+		return err
+	}
+	from := "BiTE Contact Form <" + os.Getenv("RESEND_SENDER_EMAIL") + ">"
+	replyTo := (&mail.Address{Name: name, Address: fromEmail}).String()
+	return e.sendMail(from, replyTo, html, "[Contact] "+subject)
+}
+
+// RenderContactMessage builds the email body; what the visitor typed is escaped.
+func RenderContactMessage(name, fromEmail, subject, message string) (string, error) {
+	var body bytes.Buffer
+	data := struct{ Name, Email, Subject, Message string }{name, fromEmail, subject, message}
+	if err := contactMessageTmpl.Execute(&body, data); err != nil {
+		return "", err
+	}
+	return body.String(), nil
 }

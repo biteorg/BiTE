@@ -14,6 +14,7 @@ import (
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/auth"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/categorycertificate"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/chesspuzzle"
+	"github.com/Tibz-Dankan/BiTE/internal/handlers/contact"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/health"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/mathswallet"
 	"github.com/Tibz-Dankan/BiTE/internal/handlers/monitor"
@@ -299,6 +300,9 @@ func main() {
 	app.Get("/status", status.GetAppStatus)
 
 	// Health
+	// Contact page form: emailed to support@bitcoinhighschool.com
+	app.Post("/api/v1/contact", middlewares.SetClientIP, contact.SendContactMessage)
+
 	app.Get("/health", health.CheckHealth)
 
 	app.Use("*", func(c *fiber.Ctx) error {

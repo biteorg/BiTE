@@ -9,6 +9,7 @@ import { InputField } from "../../ui/shared/InputField";
 import { InputTextArea } from "../../ui/shared/InputTextArea";
 import { Button } from "../../ui/shared/Btn";
 import { useNotificationStore } from "../../../stores/notification";
+import { sendContactMessage } from "../../../api/contact";
 
 export const Contact: React.FC = () => {
   const [isPending, setIsPending] = useState(false);
@@ -25,6 +26,7 @@ export const Contact: React.FC = () => {
       email: "",
       subject: "",
       message: "",
+      website: "",
     },
     validationSchema: Yup.object({
       name: Yup.string().required("Name is required"),
@@ -32,18 +34,25 @@ export const Contact: React.FC = () => {
       subject: Yup.string().required("Subject is required"),
       message: Yup.string().required("Message is required"),
     }),
-    onSubmit: async (_values, helpers) => {
+    onSubmit: async (values, helpers) => {
       setIsPending(true);
-      // Simulate API call
-      setTimeout(() => {
-        setIsPending(false);
+      try {
+        // Emailed to support@bitcoinhighschool.com by the server.
+        const res = await sendContactMessage(values);
         showCardNotification({
           type: "success",
-          message: "Message sent successfully! We'll get back to you soon.",
+          message: res.message || "Message sent! We'll get back to you soon.",
         });
         helpers.resetForm();
+      } catch (err) {
+        showCardNotification({
+          type: "error",
+          message: (err as Error).message,
+        });
+      } finally {
+        setIsPending(false);
         setTimeout(() => hideCardNotification(), 5000);
-      }, 1500);
+      }
     },
   });
 
@@ -144,6 +153,18 @@ export const Contact: React.FC = () => {
                 type="text"
                 formik={formik}
                 required={true}
+              />
+
+              {/* Spam trap: hidden from people, filled in only by bots. */}
+              <input
+                type="text"
+                name="website"
+                value={formik.values.website}
+                onChange={formik.handleChange}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
               />
 
               <InputTextArea

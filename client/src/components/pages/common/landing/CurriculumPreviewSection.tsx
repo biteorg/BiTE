@@ -6,8 +6,10 @@ import {
   BrainCircuit,
   Gamepad2,
   Lock,
+  ShieldCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useFeatureFlagEnabled } from "@posthog/react";
 
 interface QuizPreview {
   id: string;
@@ -16,6 +18,19 @@ interface QuizPreview {
   description: string;
   icon: React.ReactNode;
 }
+
+/**
+ * Shown in place of the SHAmory card for people the "maths-wallets" flag is on
+ * for (everyone once Maths Wallets launches).
+ */
+const MATHS_WALLETS_CARD: QuizPreview = {
+  id: "maths-wallets",
+  title: "Mathematics of BTC Wallets",
+  category: "Cybersecurity",
+  description:
+    "Apply your mathematical skills to hack BTC wallets. Earn sats as you explore the world of wallet cybersecurity.",
+  icon: <ShieldCheck className="w-6 h-6 text-purple-500" />,
+};
 
 const FEATURED_QUIZZES: QuizPreview[] = [
   {
@@ -45,6 +60,11 @@ const FEATURED_QUIZZES: QuizPreview[] = [
 ];
 
 export const CurriculumPreviewSection: React.FC = () => {
+  const isMathsWalletsEnabled = useFeatureFlagEnabled("maths-wallets") === true;
+  const cards = isMathsWalletsEnabled
+    ? [MATHS_WALLETS_CARD, ...FEATURED_QUIZZES.slice(1)]
+    : FEATURED_QUIZZES;
+
   return (
     <section id="curriculum" className="py-24 pb-12 bg-gray-50">
       <div className="container mx-auto px-4 max-w-6xl">
@@ -59,7 +79,7 @@ export const CurriculumPreviewSection: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {FEATURED_QUIZZES.map((quiz) => (
+          {cards.map((quiz) => (
             <div
               key={quiz.id}
               className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex flex-col"

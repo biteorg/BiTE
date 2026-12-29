@@ -10,8 +10,10 @@ import (
 )
 
 // The Android wallet apps are optional: every wallet works on the website
-// and earns the same sats there. Each app opens one wallet, at
-// /app/<app> on BitcoinHighSchool.com, and the player signs in inside it.
+// and earns the same sats there. Each app opens one wallet on
+// BitcoinHighSchool.com (/app/hub, /app/puzzle/caesar, ...) and the player
+// signs in inside it. Puzzle apps are named by their maths (caesar,
+// pythagoras, polynomial, brainwallet, rsa), not by a wallet's slug.
 //
 // MATHS_WALLETS_APK_BASE_URL is where the APK files live, for example a
 // GitHub release. Unset, the download buttons stay hidden.
@@ -26,6 +28,21 @@ func apkBaseURL() string {
 		return ""
 	}
 	return base
+}
+
+// puzzleSchemeExists says whether a puzzle wallet type uses this maths.
+func puzzleSchemeExists(app string) (bool, error) {
+	w := models.MathsWallet{}
+	types, err := w.FindAll()
+	if err != nil {
+		return false, err
+	}
+	for _, t := range types {
+		if strings.EqualFold(t.Scheme, app) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // ApkFileName is the file each app's APK is published as.
@@ -49,12 +66,11 @@ var DownloadWalletApp = func(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "There is no app for that wallet.")
 	}
 	if !lightningApps[app] {
-		w := models.MathsWallet{}
-		found, err := w.FindBySlug(app)
+		ok, err := puzzleSchemeExists(app)
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 		}
-		if found.ID == "" {
+		if !ok {
 			return fiber.NewError(fiber.StatusNotFound, "There is no app for that wallet.")
 		}
 	}

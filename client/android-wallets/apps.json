@@ -1,0 +1,11 @@
+[
+  { "id": "caesar", "name": "Caesar Wallet", "path": "/app/puzzle/caesar" },
+  { "id": "pythagoras", "name": "Pythagoras Wallet", "path": "/app/puzzle/pythagoras" },
+  { "id": "polynomial", "name": "Polynomial Wallet", "path": "/app/puzzle/polynomial" },
+  { "id": "brainwallet", "name": "Brainwallet", "path": "/app/puzzle/brainwallet" },
+  { "id": "rsa", "name": "RSA Wallet", "path": "/app/puzzle/rsa" },
+  { "id": "hub", "name": "Hub Wallet", "path": "/app/hub" },
+  { "id": "seed", "name": "Seed Wallet", "path": "/app/seed" },
+  { "id": "lattice", "name": "Lattice Wallet", "path": "/app/lattice" },
+  { "id": "hash", "name": "Hash Wallet", "path": "/app/hash" }
+]

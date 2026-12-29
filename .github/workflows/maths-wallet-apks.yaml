@@ -1,0 +1,93 @@
+name: Maths Wallet Android apps
+
+# Builds and signs the 9 Maths Wallet apps (client/android-wallets).
+# - On a pull request that changes them: build and check only (download from the run's artifacts).
+# - Run by hand from main with "publish" ticked: also publish them to the
+#   "maths-wallet-apps" release, where the site's download buttons point
+#   (MATHS_WALLETS_APK_BASE_URL on the server).
+on:
+  pull_request:
+    paths:
+      - "client/android-wallets/**"
+      - ".github/workflows/maths-wallet-apks.yaml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to the maths-wallet-apps release (players download these)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: maths-wallet-apks-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and sign the apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./client
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install PNPM
+        run: npm install -g pnpm@11
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Android SDK packages
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Build and sign the 9 apps
+        env:
+          MW_KEYSTORE_B64: ${{ secrets.MATHS_WALLETS_KEYSTORE_B64 }}
+          MW_KEYSTORE_PASSWORD: ${{ secrets.MATHS_WALLETS_KEYSTORE_PASSWORD }}
+          MW_CERT_SHA256: ${{ vars.MATHS_WALLETS_CERT_SHA256 }}
+          MW_VERSION_CODE: ${{ github.run_number }}
+        run: bash android-wallets/build-apks.sh
+
+      - name: Keep the apps with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: maths-wallet-apks-${{ github.run_number }}
+          path: |
+            client/android-wallets/out/*.apk
+            client/android-wallets/out/SHA256SUMS
+          retention-days: 14
+
+      - name: Publish to the maths-wallet-apps release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd android-wallets/out
+          if gh release view maths-wallet-apps --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload maths-wallet-apps maths-wallet-*.apk SHA256SUMS --clobber --repo "$REPO"
+          else
+            gh release create maths-wallet-apps maths-wallet-*.apk SHA256SUMS --repo "$REPO" \
+              --title "Maths Wallet Android apps" --latest=false \
+              --notes "The 9 Maths Wallet apps from BitcoinHighSchool.com. Optional: every wallet also works on the website. Download from the Maths Wallets page while signed in; each app opens one wallet and you sign in inside it. Signed with the Maths Wallets key, SHA-256 ${{ vars.MATHS_WALLETS_CERT_SHA256 }}."
+          fi
+          echo "Published build ${{ github.run_number }} to https://github.com/$REPO/releases/tag/maths-wallet-apps"

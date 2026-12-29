@@ -61,3 +61,14 @@ export function appReturnPath(search: string): string | null {
     return null;
   }
 }
+
+const APP_ID_PREFIX = "com.bitcoinhighschool.mathswallets.";
+const LIGHTNING = new Set(["hub", "seed", "lattice", "hash"]);
+
+/** The wallet page an installed Maths Wallet app opens, from its app ID. */
+export const walletPathForAppId = (appId: string): string | null => {
+  if (!appId.startsWith(APP_ID_PREFIX)) return null;
+  const name = appId.slice(APP_ID_PREFIX.length);
+  if (!/^[a-z0-9]+$/.test(name)) return null;
+  return LIGHTNING.has(name) ? `/app/${name}` : `/app/puzzle/${name}`;
+};

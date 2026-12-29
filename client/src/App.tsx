@@ -17,6 +17,7 @@ import { TermsOfService } from "./components/pages/common/TermsOfService";
 import { Contact } from "./components/pages/common/Contact";
 import { RewardsInfoPage } from "./components/pages/common/rewards/RewardsInfoPage";
 import { WalletAppRoutes } from "./routes/walletAppRoutes";
+import { NativeWalletAppStart } from "./components/ui/shared/NativeWalletAppStart";
 
 /** Signed out inside a wallet app: sign in, then come back to the wallet. */
 const AppSignIn: React.FC = () => {
@@ -40,6 +41,7 @@ export const App: React.FC = () => {
         <PageCapturer />
         <SiteTimeBeat />
         <InitSignInWithRefreshToken />
+        <NativeWalletAppStart />
         {!isLoggedIn && (
           <Fragment>
             <Routes>

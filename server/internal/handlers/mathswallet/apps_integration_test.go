@@ -48,12 +48,12 @@ func TestMathsWalletAppDownloadsAreCounted(t *testing.T) {
 			t.Fatalf("hub download: %d %v", code, out)
 		}
 	}
-	code, out := call(t, app, "POST", "/apps/"+puzzle.Slug+"/download", "")
-	if code != 200 || out["data"].(map[string]interface{})["url"] != "https://example.com/apks/maths-wallet-"+puzzle.Slug+".apk" {
+	code, out := call(t, app, "POST", "/apps/caesar/download", "")
+	if code != 200 || out["data"].(map[string]interface{})["url"] != "https://example.com/apks/maths-wallet-caesar.apk" {
 		t.Fatalf("puzzle download: %d %v", code, out)
 	}
 	call(t, appsTestApp(other), "POST", "/apps/hub/download", "")
-	for _, bad := range []string{"falcon", "no-such-wallet-x", "..%2Fetc"} {
+	for _, bad := range []string{"falcon", puzzle.Slug, "no-such-wallet-x", "..%2Fetc"} {
 		if code, _ := call(t, app, "POST", "/apps/"+bad+"/download", ""); code != 404 {
 			t.Fatalf("download of %q: %d", bad, code)
 		}
@@ -63,8 +63,8 @@ func TestMathsWalletAppDownloadsAreCounted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got[puzzle.Slug].People != 1 || got[puzzle.Slug].Downloads != 1 {
-		t.Fatalf("puzzle app counts: %+v", got[puzzle.Slug])
+	if got["caesar"].People != 1 || got["caesar"].Downloads != 1 {
+		t.Fatalf("puzzle app counts: %+v", got["caesar"])
 	}
 	if got["hub"].People < 2 || got["hub"].Downloads < 3 {
 		t.Fatalf("hub app counts: %+v", got["hub"])

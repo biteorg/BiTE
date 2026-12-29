@@ -9,7 +9,7 @@ import (
 
 // MathsWalletAppDownload counts how often a BHS user downloaded one of the
 // Android wallet apps. App is "hub", "seed", "lattice", "hash" or a puzzle
-// wallet type's slug.
+// wallet type's maths, lower case ("caesar", "rsa", ...).
 type MathsWalletAppDownload struct {
 	UserID    string    `gorm:"column:userID;primaryKey" json:"userID"`
 	App       string    `gorm:"column:app;primaryKey" json:"app"`

@@ -23,6 +23,19 @@ BT_DIR=$( (ls -d "$BT"/*/ 2>/dev/null || true) | sort -V | tail -1)
 APKSIGNER="${APKSIGNER:-${BT_DIR}apksigner}"
 AAPT2="${AAPT2:-${BT_DIR}aapt2}"
 GRADLE="${GRADLE:-./gradlew}"
+[ -x "$APKSIGNER" ] || command -v "$APKSIGNER" >/dev/null || { echo "apksigner not found at $APKSIGNER"; exit 1; }
+[ -x "$AAPT2" ] || command -v "$AAPT2" >/dev/null || { echo "aapt2 not found at $AAPT2"; exit 1; }
+echo "Using $APKSIGNER and $AAPT2"
+
+# The SHA-256 fingerprint of the certificate an APK is signed with, lower-case hex.
+cert_of() {
+  local out
+  out=$("$APKSIGNER" verify --verbose --print-certs "$1" 2>&1) || { echo "apksigner says $1 does not verify:" >&2; echo "$out" | tail -40 >&2; return 1; }
+  printf '%s\n' "$out" | grep -ioE 'certificate SHA-256 digest: [0-9a-f:]+' | head -1 | sed 's/.*: //' | tr -d ':' | tr 'A-F' 'a-f' || true
+  if ! printf '%s\n' "$out" | grep -qiE 'certificate SHA-256 digest: '; then
+    echo "apksigner gave no certificate for $1. Its output:" >&2; echo "$out" | tail -40 >&2
+  fi
+}
 
 # The apps load the live site, so the bundled web folder is only a placeholder.
 mkdir -p dist
@@ -73,8 +86,12 @@ while IFS=$'\t' read -r ID NAME APPPATH; do
   APK="$OUT/maths-wallet-$ID.apk"
   cp android/app/build/outputs/apk/release/app-release.apk "$APK"
 
-  GOT_CERT=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)
-  [ "$GOT_CERT" = "$WANT_CERT" ] || { echo "$APK is not signed with the Maths Wallets key ($GOT_CERT)"; exit 1; }
+  GOT_CERT=$(cert_of "$APK")
+  if [ "$GOT_CERT" != "$WANT_CERT" ]; then
+    echo "$APK is not signed with the Maths Wallets key (got '$GOT_CERT')"
+    ls -l android/app/build/outputs/apk/release/ || true
+    exit 1
+  fi
   BADGE=$("$AAPT2" dump badging "$APK" | head -1)
   [[ "$BADGE" == *"name='$APP_ID'"* && "$BADGE" == *"versionCode='$MW_VERSION_CODE'"* ]] || { echo "wrong package: $BADGE"; exit 1; }
   unzip -p "$APK" assets/capacitor.config.json | grep -q "\"url\": \"$SITE$APPPATH\"" || { echo "$APK does not open $SITE$APPPATH"; exit 1; }

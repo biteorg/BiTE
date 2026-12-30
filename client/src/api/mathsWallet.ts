@@ -143,6 +143,15 @@ class MathsWalletAPI {
 
   adminGetStats = async () => this.send("GET", "/admin/stats");
 
+  // ---- Launch email (admin) ----
+  adminGetLaunchEmail = async () => this.send("GET", "/admin/launch-email");
+
+  adminSendLaunchTest = async (email: string, name: string) =>
+    this.send("POST", "/admin/launch-email/test", { email, name });
+
+  adminSendLaunchBatch = async () =>
+    this.send("POST", "/admin/launch-email/send", { confirm: "SEND" });
+
   getBounties = async () => this.send("GET", "/bounties");
 
   claimBounty = async (kind: string, signature: string) =>

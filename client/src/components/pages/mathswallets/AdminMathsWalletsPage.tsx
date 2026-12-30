@@ -12,6 +12,7 @@ import {
 import { PageNotFound } from "../common/PageNotFound";
 import { AdminWalletTable } from "../../ui/mathswallets/AdminWalletTable";
 import { ImportContentPack } from "../../ui/mathswallets/ImportContentPack";
+import { LaunchEmailCard } from "../../ui/mathswallets/LaunchEmailCard";
 
 export const AdminMathsWalletsPage: React.FC = () => {
   const flagEnabled = useFeatureFlagEnabled("maths-wallets");
@@ -30,6 +31,7 @@ export const AdminMathsWalletsPage: React.FC = () => {
     <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 py-4">
       <h1 className="text-2xl font-bold text-(--foreground) mb-6">Maths Wallets</h1>
       <AdminWalletTable />
+      <LaunchEmailCard />
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>

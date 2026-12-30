@@ -218,3 +218,52 @@ func RenderContactMessage(name, fromEmail, subject, message string) (string, err
 	}
 	return body.String(), nil
 }
+
+// MathsWalletsLaunchFrom is who the Maths Wallets launch email comes from
+// (it must be on contact.bitcoinhighschool.com, the domain verified in Resend).
+// Replies go to support@bitcoinhighschool.com like every BiTE email.
+func MathsWalletsLaunchFrom() string {
+	if from := os.Getenv("MATHS_WALLETS_EMAIL_FROM"); from != "" {
+		return from
+	}
+	return "BiTE Support <support@contact.bitcoinhighschool.com>"
+}
+
+// MathsWalletsLaunchSubject is the launch email's subject line.
+const MathsWalletsLaunchSubject = "Can you hack a Bitcoin wallet? Maths Wallets is live on BiTE"
+
+// RenderMathsWalletsLaunch fills in the launch email for one person.
+func RenderMathsWalletsLaunch(name string) (string, error) {
+	data := struct {
+		Subject string
+		Name    string
+		Year    string
+	}{
+		Subject: MathsWalletsLaunchSubject,
+		Name:    name,
+		Year:    strconv.Itoa(time.Now().Year()),
+	}
+	templatePath, err := filepath.Abs("./internal/templates/email/maths-wallets-launch.html")
+	if err != nil {
+		return "", err
+	}
+	tmpl, err := template.ParseFiles(templatePath)
+	if err != nil {
+		return "", err
+	}
+	var body bytes.Buffer
+	if err := tmpl.Execute(&body, data); err != nil {
+		return "", err
+	}
+	return body.String(), nil
+}
+
+// SendMathsWalletsLaunch sends the Maths Wallets launch email.
+func (e *Email) SendMathsWalletsLaunch(name string) error {
+	html, err := RenderMathsWalletsLaunch(name)
+	if err != nil {
+		log.Println("Error rendering launch email:", err)
+		return err
+	}
+	return e.sendMail(MathsWalletsLaunchFrom(), "support@bitcoinhighschool.com", html, MathsWalletsLaunchSubject)
+}
